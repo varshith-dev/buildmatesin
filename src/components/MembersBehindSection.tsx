@@ -55,6 +55,9 @@ const COMMUNITY_SUPPORTERS: CommunityMember[] = [
     palette: ["#F5F9FF", "#E3EEFF", "#B5D2FF", "#6BA3FA"],
     photoSrc: likhithImg,
   },
+];
+
+const COMMUNITY_ENABLER: CommunityMember[] = [
   {
     id: "paladugu-varshith-chowdary",
     name: "Paladugu Varshith Chowdary",
@@ -62,6 +65,28 @@ const COMMUNITY_SUPPORTERS: CommunityMember[] = [
     initials: "PV",
     palette: ["#F8F7FF", "#ECE9FF", "#CCC4FF", "#9487F5"],
     photoSrc: varshithImg,
+  },
+];
+
+const MEMBER_GROUPS = [
+  {
+    title: "Community Initiators",
+    titleClass: "text-[#0F7B4F]",
+    wrapperClass: "mx-auto mt-4 grid max-w-xl grid-cols-2 gap-3 sm:gap-5",
+    members: COMMUNITY_INITIATORS,
+  },
+  {
+    title: "Community Supporters",
+    titleClass: "text-[#4A5D53]",
+    wrapperClass: "mx-auto mt-4 grid max-w-xl grid-cols-2 gap-3 sm:gap-5",
+    members: COMMUNITY_SUPPORTERS,
+  },
+  {
+    title: "Community Enabler",
+    titleClass: "text-[#4A5D53]",
+    wrapperClass:
+      "mx-auto mt-4 grid max-w-[280px] grid-cols-1 gap-3 sm:gap-5",
+    members: COMMUNITY_ENABLER,
   },
 ];
 
@@ -145,27 +170,23 @@ export function MembersBehindSection() {
           </p>
         </div>
 
-        <div className="mt-10 sm:mt-14">
-          <h3 className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-[#0F7B4F]">
-            Community Initiators
-          </h3>
-          <div className="mx-auto mt-4 grid max-w-xl grid-cols-2 gap-3 sm:gap-5">
-            {COMMUNITY_INITIATORS.map((member) => (
-              <MemberCard key={member.id} member={member} />
-            ))}
+        {MEMBER_GROUPS.map((group, idx) => (
+          <div
+            key={group.title}
+            className={idx === 0 ? "mt-10 sm:mt-14" : "mt-10 sm:mt-12"}
+          >
+            <h3
+              className={`text-center text-xs font-semibold uppercase tracking-[0.14em] ${group.titleClass}`}
+            >
+              {group.title}
+            </h3>
+            <div className={group.wrapperClass}>
+              {group.members.map((member) => (
+                <MemberCard key={member.id} member={member} />
+              ))}
+            </div>
           </div>
-        </div>
-
-        <div className="mt-10 sm:mt-12">
-          <h3 className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-[#4A5D53]">
-            Community Supporters
-          </h3>
-          <div className="mx-auto mt-4 grid max-w-4xl grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
-            {COMMUNITY_SUPPORTERS.map((member) => (
-              <MemberCard key={member.id} member={member} />
-            ))}
-          </div>
-        </div>
+        ))}
       </div>
     </section>
   );
