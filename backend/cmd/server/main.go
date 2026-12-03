@@ -1,0 +1,121 @@
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/buildmates/craft-api/internal/auth"
+	"github.com/buildmates/craft-api/internal/config"
+	"github.com/buildmates/craft-api/internal/db"
+	"github.com/buildmates/craft-api/internal/handlers"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config error: %v", err)
+	}
+
+	ctx := context.Background()
+	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("database connection error: %v", err)
+	}
+	defer pool.Close()
+
+	if err := db.RunMigrations(ctx, pool); err != nil {
+		log.Fatalf("migration error: %v", err)
+	}
+
+	s := &handlers.Server{
+		Pool:               pool,
+		JWTSecret:          cfg.JWTSecret,
+		FrontendURL:        cfg.FrontendURL,
+		GoogleClientID:     cfg.GoogleClientID,
+		GoogleClientSecret: cfg.GoogleClientSecret,
+		GoogleRedirectURI:  cfg.GoogleRedirectURI,
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", s.Health)
+	mux.HandleFunc("POST /api/auth/register", s.Register)
+	mux.HandleFunc("POST /api/auth/login", s.Login)
+	mux.HandleFunc("GET /api/auth/google", s.GoogleStart)
+	mux.HandleFunc("GET /api/auth/google/callback", s.GoogleCallback)
+	mux.HandleFunc("GET /api/auth/me", auth.RequireAuth(cfg.JWTSecret, s.Me))
+
+	mux.HandleFunc("GET /api/listings", auth.OptionalAuth(cfg.JWTSecret, s.ListListings))
+	mux.HandleFunc("GET /api/listings/{id}", auth.OptionalAuth(cfg.JWTSecret, s.GetListing))
+	mux.HandleFunc("POST /api/listings", auth.RequireAuth(cfg.JWTSecret, s.CreateListing))
+	mux.HandleFunc("DELETE /api/listings/{id}", auth.RequireAuth(cfg.JWTSecret, s.DeleteListing))
+
+	mux.HandleFunc("GET /api/saved", auth.RequireAuth(cfg.JWTSecret, s.ListSaved))
+	mux.HandleFunc("POST /api/saved/{id}", auth.RequireAuth(cfg.JWTSecret, s.SaveItem))
+	mux.HandleFunc("DELETE /api/saved/{id}", auth.RequireAuth(cfg.JWTSecret, s.UnsaveItem))
+
+	mux.HandleFunc("POST /api/listings/{id}/inquiries", auth.RequireAuth(cfg.JWTSecret, s.CreateInquiry))
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           withCORS(cfg.CORSOrigin, mux),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	go func() {
+		log.Printf("Craft API listening on :%s", cfg.Port)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("server error: %v", err)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(shutdownCtx)
+}
+
+func withCORS(origins string, next http.Handler) http.Handler {
+	allowed := strings.Split(origins, ",")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqOrigin := r.Header.Get("Origin")
+		allowOrigin := ""
+		for _, o := range allowed {
+			o = strings.TrimSpace(o)
+			if o == "*" {
+				allowOrigin = "*"
+				break
+			}
+			if o != "" && o == reqOrigin {
+				allowOrigin = reqOrigin
+				break
+			}
+			if strings.HasPrefix(o, "https://*.") && strings.HasPrefix(reqOrigin, "https://") {
+				suffix := strings.TrimPrefix(o, "https://*")
+				if strings.HasSuffix(reqOrigin, suffix) {
+					allowOrigin = reqOrigin
+					break
+				}
+			}
+		}
+		if allowOrigin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", allowOrigin)
+			w.Header().Set("Vary", "Origin")
+		}
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
