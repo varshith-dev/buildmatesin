@@ -9,9 +9,26 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+      "https://buildmates.in"
+  ),
   title: "BUILDMATES — Community for Hardware, IoT, 3D Printing & VLSI Builders",
   description:
     "A builder community for people working across IoT, Arduino, Raspberry Pi, 3D printing, VLSI, electrical, and mechanical engineering.",
+  openGraph: {
+    type: "website",
+    siteName: "BUILDMATES",
+    title: "BUILDMATES — Community for Hardware, IoT, 3D Printing & VLSI Builders",
+    description:
+      "A builder community for people working across IoT, Arduino, Raspberry Pi, 3D printing, VLSI, electrical, and mechanical engineering.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "BUILDMATES — Community for Hardware, IoT, 3D Printing & VLSI Builders",
+    description:
+      "A builder community for people working across IoT, Arduino, Raspberry Pi, 3D printing, VLSI, electrical, and mechanical engineering.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

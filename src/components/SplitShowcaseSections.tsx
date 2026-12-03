@@ -135,7 +135,7 @@ export function SplitShowcaseSections() {
                 <div className="mt-7">
                   <Link
                     href="/craft"
-                    className="inline-flex items-center gap-2 text-sm font-semibold text-[#0F7B4F] transition-colors hover:text-[#0B3B28]"
+                    className="inline-flex items-center gap-2 rounded-full border-2 border-[#102018] bg-white px-5 py-2.5 text-sm font-semibold text-[#102018] shadow-[3px_3px_0px_#102018]"
                   >
                     Browse {section.discipline} components
                     <ArrowRightIcon className="h-4 w-4" />

@@ -15,7 +15,9 @@ export function CraftAccountView() {
   const gtoken = searchParams.get("gtoken");
   const gerror = searchParams.get("gerror") ?? "";
   const safeNext =
-    nextPath && nextPath.startsWith("/craft") ? nextPath : null;
+    nextPath && (nextPath === "/join" || nextPath.startsWith("/craft"))
+      ? nextPath
+      : null;
   const {
     user,
     listings,
@@ -65,6 +67,12 @@ export function CraftAccountView() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/craft/dashboard"
+              className="inline-flex h-10 items-center rounded-full border border-[#DDE6E0] bg-white px-4 text-xs font-semibold text-[#102018]"
+            >
+              Dashboard
+            </Link>
             <Link
               href="/craft/sell"
               className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#7f00ff] px-5 text-xs font-semibold text-white"

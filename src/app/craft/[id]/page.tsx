@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { BrandCornerLogo } from "@/components/BrandCornerLogo";
 import { CraftDetailView } from "@/components/CraftDetailView";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
   title: "Component Details — Craft Marketplace",
@@ -25,20 +24,17 @@ export default function CraftDetailPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#102018]">
-      <SiteHeader active="craft" />
-      <main className="flex-1">
-        <Suspense
-          fallback={
-            <div className="mx-auto max-w-6xl px-5 py-16 text-sm text-[#455A4F] sm:px-8">
-              Loading component details...
-            </div>
-          }
-        >
-          <CraftDetailLoader params={params} />
-        </Suspense>
-      </main>
-      <SiteFooter />
-    </div>
+    <main className="min-h-screen bg-white pt-14 text-[#102018] sm:pt-16">
+      <BrandCornerLogo />
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-6xl px-5 py-16 text-sm text-[#455A4F] sm:px-8">
+            Loading component details...
+          </div>
+        }
+      >
+        <CraftDetailLoader params={params} />
+      </Suspense>
+    </main>
   );
 }

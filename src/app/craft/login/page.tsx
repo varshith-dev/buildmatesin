@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { BrandCornerLogo } from "@/components/BrandCornerLogo";
 import { CraftAccountView } from "@/components/CraftAccountView";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
   title: "Sign in — Craft Marketplace",
@@ -12,20 +11,17 @@ export const metadata: Metadata = {
 
 export default function CraftLoginPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#102018]">
-      <SiteHeader active="craft" />
-      <main className="flex-1">
-        <Suspense
-          fallback={
-            <div className="mx-auto max-w-md px-5 py-16 text-sm text-[#455A4F]">
-              Loading sign in...
-            </div>
-          }
-        >
-          <CraftAccountView />
-        </Suspense>
-      </main>
-      <SiteFooter />
-    </div>
+    <main className="min-h-screen bg-white pt-14 text-[#102018] sm:pt-16">
+      <BrandCornerLogo />
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-md px-5 py-16 text-sm text-[#455A4F]">
+            Loading sign in...
+          </div>
+        }
+      >
+        <CraftAccountView />
+      </Suspense>
+    </main>
   );
 }

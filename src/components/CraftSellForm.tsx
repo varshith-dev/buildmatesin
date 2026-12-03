@@ -7,7 +7,6 @@ import React, { useEffect, useState } from "react";
 import {
   CRAFT_CATEGORIES,
   CRAFT_CONDITIONS,
-  CRAFT_IMAGE_PRESETS,
   type CraftCategory,
   type CraftCondition,
 } from "@/lib/craftData";
@@ -20,7 +19,7 @@ const SELL_CATEGORIES = CRAFT_CATEGORIES.filter(
 
 export function CraftSellForm() {
   const router = useRouter();
-  const { user, addListing } = useCraftStore();
+  const { user, addListing, uploadPhoto } = useCraftStore();
 
   const [title, setTitle] = useState("");
   const [category, setCategory] =
@@ -31,7 +30,8 @@ export function CraftSellForm() {
   const [shipping, setShipping] = useState<
     "Pickup or Ship" | "Local Pickup" | "Ships Pan-India"
   >("Pickup or Ship");
-  const [image, setImage] = useState(CRAFT_IMAGE_PRESETS[0].src);
+  const [image, setImage] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [specsText, setSpecsText] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
@@ -58,21 +58,23 @@ export function CraftSellForm() {
     );
   }
 
-  function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1_500_000) {
-      setError("Please keep uploaded photos under 1.5 MB.");
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Please upload a photo under 5 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setImage(reader.result);
-        setError("");
-      }
-    };
-    reader.readAsDataURL(file);
+    setError("");
+    setUploadingPhoto(true);
+    try {
+      const uploadedUrl = await uploadPhoto(file);
+      setImage(uploadedUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload photo.");
+    } finally {
+      setUploadingPhoto(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -86,6 +88,10 @@ export function CraftSellForm() {
     }
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
       setError("Enter a valid price in INR.");
+      return;
+    }
+    if (!image) {
+      setError("Upload a photo of your component.");
       return;
     }
     if (!description.trim()) {
@@ -273,51 +279,55 @@ export function CraftSellForm() {
           </div>
         </div>
 
-        {/* Component Photo Picker or Upload */}
+        {/* Component Photo Upload */}
         <div>
           <span className="block text-xs font-medium text-[#102018]">
             Component photo
           </span>
-          <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {CRAFT_IMAGE_PRESETS.map((preset) => {
-              const selected = image === preset.src;
-              return (
-                <button
-                  key={preset.src}
-                  type="button"
-                  onClick={() => setImage(preset.src)}
-                  className={`flex flex-col items-center gap-2 border p-3 text-center cursor-pointer ${
-                    selected
-                      ? "border-[#102018] bg-[#EEF6F1]"
-                      : "border-[#DDE6E0] bg-white"
-                  }`}
-                >
-                  <Image
-                    src={preset.src}
-                    alt={preset.label}
-                    width={64}
-                    height={48}
-                    className="h-12 w-auto object-contain"
-                  />
-                  <span className="text-[11px] font-medium text-[#102018]">
-                    {preset.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-3 flex items-center gap-3">
-            <label
-              htmlFor="sell-photo-upload"
-              className="inline-flex h-9 items-center rounded-full border border-[#DDE6E0] bg-white px-4 text-xs font-medium text-[#102018] cursor-pointer"
-            >
-              Or upload your own photo
-            </label>
+          <div className="mt-2 flex flex-col items-start gap-3 rounded-xl border border-dashed border-[#DDE6E0] bg-[#F7FAF8] p-5">
+            {image ? (
+              <div className="flex flex-wrap items-center gap-4">
+                <Image
+                  src={image}
+                  alt="Uploaded component preview"
+                  width={120}
+                  height={90}
+                  unoptimized
+                  className="h-24 w-24 rounded-lg border border-[#DDE6E0] bg-white object-contain p-1"
+                />
+                <div className="flex items-center gap-2.5">
+                  <label
+                    htmlFor="sell-photo-upload"
+                    className="inline-flex h-9 items-center rounded-full border border-[#DDE6E0] bg-white px-4 text-xs font-semibold text-[#102018] cursor-pointer"
+                  >
+                    {uploadingPhoto ? "Uploading..." : "Change photo"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setImage("")}
+                    className="text-xs font-medium text-[#B91C1C] underline underline-offset-4 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label
+                htmlFor="sell-photo-upload"
+                className="inline-flex h-10 items-center rounded-full border-2 border-[#102018] bg-white px-5 text-xs font-semibold text-[#102018] shadow-[3px_3px_0px_#102018] cursor-pointer"
+              >
+                {uploadingPhoto ? "Uploading photo..." : "Upload component photo"}
+              </label>
+            )}
+            <p className="text-xs text-[#5A6D63]">
+              PNG, JPG, or WebP up to 5 MB.
+            </p>
             <input
               id="sell-photo-upload"
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
               onChange={handleImageUpload}
+              disabled={uploadingPhoto}
               className="sr-only"
             />
           </div>

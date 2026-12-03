@@ -26,14 +26,14 @@ export function LandingCtaBand() {
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
           <Link
             href="/join"
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#7f00ff] px-8 text-sm font-semibold text-white sm:w-auto"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-[#102018] bg-[#7f00ff] px-8 text-sm font-semibold text-white shadow-[4px_4px_0px_#102018] sm:w-auto"
           >
             Request an invite
             <ArrowRightIcon className="h-4 w-4" />
           </Link>
           <Link
             href="/craft"
-            className="inline-flex h-12 w-full items-center justify-center rounded-full border border-[#DDE6E0] bg-white px-7 text-sm font-semibold text-[#102018] sm:w-auto"
+            className="inline-flex h-12 w-full items-center justify-center rounded-full border-2 border-[#102018] bg-white px-7 text-sm font-semibold text-[#102018] shadow-[4px_4px_0px_#102018] sm:w-auto"
           >
             Browse Craft
           </Link>

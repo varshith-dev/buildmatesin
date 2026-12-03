@@ -33,6 +33,10 @@ func main() {
 		log.Fatalf("migration error: %v", err)
 	}
 
+	if err := os.MkdirAll(cfg.UploadDir, 0o755); err != nil {
+		log.Fatalf("upload dir error: %v", err)
+	}
+
 	s := &handlers.Server{
 		Pool:               pool,
 		JWTSecret:          cfg.JWTSecret,
@@ -40,6 +44,7 @@ func main() {
 		GoogleClientID:     cfg.GoogleClientID,
 		GoogleClientSecret: cfg.GoogleClientSecret,
 		GoogleRedirectURI:  cfg.GoogleRedirectURI,
+		UploadDir:          cfg.UploadDir,
 	}
 
 	mux := http.NewServeMux()
@@ -48,18 +53,44 @@ func main() {
 	mux.HandleFunc("POST /api/auth/login", s.Login)
 	mux.HandleFunc("GET /api/auth/google", s.GoogleStart)
 	mux.HandleFunc("GET /api/auth/google/callback", s.GoogleCallback)
-	mux.HandleFunc("GET /api/auth/me", auth.RequireAuth(cfg.JWTSecret, s.Me))
+	mux.HandleFunc("GET /api/auth/me", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.Me))
+	mux.HandleFunc("GET /api/referrals", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.GetMyReferrals))
+
+	mux.HandleFunc("POST /api/uploads", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.UploadImage))
+	mux.HandleFunc("GET /api/uploads/{filename}", s.ServeUpload)
 
 	mux.HandleFunc("GET /api/listings", auth.OptionalAuth(cfg.JWTSecret, s.ListListings))
 	mux.HandleFunc("GET /api/listings/{id}", auth.OptionalAuth(cfg.JWTSecret, s.GetListing))
-	mux.HandleFunc("POST /api/listings", auth.RequireAuth(cfg.JWTSecret, s.CreateListing))
-	mux.HandleFunc("DELETE /api/listings/{id}", auth.RequireAuth(cfg.JWTSecret, s.DeleteListing))
+	mux.HandleFunc("POST /api/listings", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.CreateListing))
+	mux.HandleFunc("DELETE /api/listings/{id}", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.DeleteListing))
 
-	mux.HandleFunc("GET /api/saved", auth.RequireAuth(cfg.JWTSecret, s.ListSaved))
-	mux.HandleFunc("POST /api/saved/{id}", auth.RequireAuth(cfg.JWTSecret, s.SaveItem))
-	mux.HandleFunc("DELETE /api/saved/{id}", auth.RequireAuth(cfg.JWTSecret, s.UnsaveItem))
+	mux.HandleFunc("GET /api/saved", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.ListSaved))
+	mux.HandleFunc("POST /api/saved/{id}", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.SaveItem))
+	mux.HandleFunc("DELETE /api/saved/{id}", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.UnsaveItem))
 
-	mux.HandleFunc("POST /api/listings/{id}/inquiries", auth.RequireAuth(cfg.JWTSecret, s.CreateInquiry))
+	mux.HandleFunc("POST /api/listings/{id}/inquiries", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.CreateInquiry))
+	mux.HandleFunc("GET /api/inquiries", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.ListSellerInquiries))
+
+	// Handle share.buildmates.in/<code> and redirect direct browser hits on api.buildmates.in to buildmates.in
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"not found"}`))
+			return
+		}
+		host := strings.ToLower(strings.Split(r.Host, ":")[0])
+		if host == "share.buildmates.in" {
+			code := strings.ToUpper(strings.Trim(strings.TrimSpace(r.URL.Path), "/"))
+			if code != "" {
+				http.Redirect(w, r, cfg.FrontendURL+"/join?ref="+code, http.StatusFound)
+				return
+			}
+			http.Redirect(w, r, cfg.FrontendURL+"/join", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, cfg.FrontendURL, http.StatusFound)
+	})
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

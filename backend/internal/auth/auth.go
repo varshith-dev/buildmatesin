@@ -66,16 +66,24 @@ func ParseToken(secret, raw string) (uuid.UUID, error) {
 	return uuid.Parse(claims.UserID)
 }
 
-func RequireAuth(secret string, next http.HandlerFunc) http.HandlerFunc {
+func RequireAuth(secret, frontendURL string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		header := strings.TrimSpace(r.Header.Get("Authorization"))
 		if !strings.HasPrefix(header, "Bearer ") {
+			if strings.Contains(r.Header.Get("Accept"), "text/html") && frontendURL != "" {
+				http.Redirect(w, r, frontendURL, http.StatusFound)
+				return
+			}
 			http.Error(w, `{"error":"missing bearer token"}`, http.StatusUnauthorized)
 			return
 		}
 		raw := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 		uid, err := ParseToken(secret, raw)
 		if err != nil {
+			if strings.Contains(r.Header.Get("Accept"), "text/html") && frontendURL != "" {
+				http.Redirect(w, r, frontendURL, http.StatusFound)
+				return
+			}
 			http.Error(w, `{"error":"invalid or expired token"}`, http.StatusUnauthorized)
 			return
 		}

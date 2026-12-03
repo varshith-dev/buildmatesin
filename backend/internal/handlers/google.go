@@ -15,41 +15,46 @@ import (
 	"github.com/google/uuid"
 )
 
-func (s *Server) signOAuthState(nextPath string) string {
-	payload := fmt.Sprintf("%d|%s", time.Now().Unix(), nextPath)
+func (s *Server) signOAuthState(nextPath, refCode string) string {
+	payload := fmt.Sprintf("%d|%s|%s", time.Now().Unix(), nextPath, normalizeReferralCode(refCode))
 	mac := hmac.New(sha256.New, []byte(s.JWTSecret))
 	mac.Write([]byte(payload))
 	sig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + sig
 }
 
-func (s *Server) verifyOAuthState(state string) (string, bool) {
+func (s *Server) verifyOAuthState(state string) (string, string, bool) {
 	parts := strings.SplitN(state, ".", 2)
 	if len(parts) != 2 {
-		return "", false
+		return "", "", false
 	}
 	rawPayload, err := base64.RawURLEncoding.DecodeString(parts[0])
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
 	mac := hmac.New(sha256.New, []byte(s.JWTSecret))
 	mac.Write(rawPayload)
 	expected := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 	if !hmac.Equal([]byte(parts[1]), []byte(expected)) {
-		return "", false
+		return "", "", false
 	}
-	idx := strings.IndexByte(string(rawPayload), '|')
-	if idx < 0 {
-		return "", false
+	fields := strings.SplitN(string(rawPayload), "|", 3)
+	if len(fields) < 2 {
+		return "", "", false
 	}
-	return string(rawPayload)[idx+1:], true
+	refCode := ""
+	if len(fields) == 3 {
+		refCode = normalizeReferralCode(fields[2])
+	}
+	return fields[1], refCode, true
 }
 
 func (s *Server) GoogleStart(w http.ResponseWriter, r *http.Request) {
 	nextPath := strings.TrimSpace(r.URL.Query().Get("next"))
-	if !strings.HasPrefix(nextPath, "/craft") {
+	if nextPath != "/join" && !strings.HasPrefix(nextPath, "/craft") {
 		nextPath = "/craft"
 	}
+	refCode := normalizeReferralCode(r.URL.Query().Get("ref"))
 
 	if s.GoogleClientID == "" || s.GoogleClientSecret == "" || s.GoogleRedirectURI == "" {
 		target := fmt.Sprintf("%s/craft/login?gerror=%s", s.FrontendURL, url.QueryEscape("Google Sign-In is waiting for GCP credentials."))
@@ -57,7 +62,7 @@ func (s *Server) GoogleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	state := s.signOAuthState(nextPath)
+	state := s.signOAuthState(nextPath, refCode)
 	params := url.Values{}
 	params.Set("client_id", s.GoogleClientID)
 	params.Set("redirect_uri", s.GoogleRedirectURI)
@@ -78,7 +83,7 @@ func (s *Server) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 
 	code := strings.TrimSpace(r.URL.Query().Get("code"))
 	state := strings.TrimSpace(r.URL.Query().Get("state"))
-	nextPath, ok := s.verifyOAuthState(state)
+	nextPath, refCode, ok := s.verifyOAuthState(state)
 	if !ok || code == "" {
 		target := fmt.Sprintf("%s/craft/login?gerror=%s", s.FrontendURL, url.QueryEscape("Invalid Google OAuth state."))
 		http.Redirect(w, r, target, http.StatusFound)
@@ -135,14 +140,28 @@ func (s *Server) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		name = strings.Split(email, "@")[0]
 	}
 
+	newRefCode, err := s.generateUniqueReferralCode(r.Context())
+	if err != nil {
+		target := fmt.Sprintf("%s/craft/login?gerror=%s", s.FrontendURL, url.QueryEscape("Could not allocate referral ID."))
+		http.Redirect(w, r, target, http.StatusFound)
+		return
+	}
+	referrerID := s.resolveReferrerID(r.Context(), refCode, email)
+
 	var uid uuid.UUID
 	const q = `
-		INSERT INTO users (id, name, email, password_hash, city)
-		VALUES ($1, $2, $3, '!google-oauth!', 'Bengaluru, KA')
-		ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name
+		INSERT INTO users (id, name, email, password_hash, city, referral_code, referred_by)
+		VALUES ($1, $2, $3, '!google-oauth!', 'Bengaluru, KA', $4, $5)
+		ON CONFLICT (email) DO UPDATE SET
+			name = EXCLUDED.name,
+			referral_code = COALESCE(NULLIF(users.referral_code, ''), EXCLUDED.referral_code),
+			referred_by = COALESCE(
+				users.referred_by,
+				CASE WHEN EXCLUDED.referred_by IS NOT NULL AND users.id <> EXCLUDED.referred_by THEN EXCLUDED.referred_by ELSE NULL END
+			)
 		RETURNING id
 	`
-	if err := s.Pool.QueryRow(r.Context(), q, uuid.New(), name, email).Scan(&uid); err != nil {
+	if err := s.Pool.QueryRow(r.Context(), q, uuid.New(), name, email, newRefCode, referrerID).Scan(&uid); err != nil {
 		target := fmt.Sprintf("%s/craft/login?gerror=%s", s.FrontendURL, url.QueryEscape("Could not sign in with Google."))
 		http.Redirect(w, r, target, http.StatusFound)
 		return

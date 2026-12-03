@@ -28,9 +28,12 @@ export interface CraftListing {
 }
 
 export interface CraftUser {
+  id?: string;
   name: string;
   email: string;
   city: string;
+  referralCode?: string;
+  referralCount?: number;
 }
 
 export const CRAFT_CATEGORIES: CraftCategory[] = [
@@ -73,4 +76,19 @@ export function formatInr(amount: number): string {
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+const CATEGORY_PALETTES: Record<Exclude<CraftCategory, "All">, string[]> = {
+  Microcontrollers: ["#F4FCF8", "#DCF5EA", "#A8E9CA", "#5CCFA0"],
+  "Single-Board": ["#F8FFF2", "#E6FFD6", "#C2FA9E", "#8AE85C"],
+  Sensors: ["#FFFDF2", "#FFF4C7", "#FFE380", "#F2C138"],
+  "3D Printing": ["#FFF7F3", "#FFE8DC", "#FFC7AB", "#F59365"],
+  Robotics: ["#F8F7FF", "#ECE9FF", "#CCC4FF", "#9487F5"],
+  "Bench Tools": ["#F5F9FF", "#E3EEFF", "#B5D2FF", "#6BA3FA"],
+};
+
+export function getCategoryPalette(
+  category: Exclude<CraftCategory, "All">
+): string[] {
+  return CATEGORY_PALETTES[category] ?? CATEGORY_PALETTES.Microcontrollers;
 }

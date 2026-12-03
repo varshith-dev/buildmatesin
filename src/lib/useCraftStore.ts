@@ -10,7 +10,29 @@ import {
   INITIAL_CRAFT_LISTINGS,
 } from "./craftData";
 
+export interface SellerInquiry {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  senderName: string;
+  senderEmail: string;
+  message: string;
+  sentAt: string;
+}
+
+export interface ReferralEntry {
+  name: string;
+  joinedAt: string;
+}
+
+export interface ReferralSummary {
+  referralCode: string;
+  referralCount: number;
+  referrals: ReferralEntry[];
+}
+
 const CRAFT_TOKEN_KEY = "buildmates_craft_token";
+const CRAFT_PENDING_REF_KEY = "buildmates_pending_ref";
 const API_BASE =
   process.env.NEXT_PUBLIC_CRAFT_API_URL?.replace(/\/$/, "") ?? "";
 const API_URL = API_BASE ? `${API_BASE}/api` : "/api/backend";
@@ -18,6 +40,7 @@ const STORE_EVENT = "buildmates-craft-store-change";
 
 let remoteListingsCache: CraftListing[] | null = null;
 let remoteSavedCache: string[] | null = null;
+let remoteInquiriesCache: SellerInquiry[] | null = null;
 let remoteLoaded = false;
 
 function subscribe(callback: () => void) {
@@ -55,6 +78,31 @@ function readRaw(key: string): string {
   }
 }
 
+export function normalizeReferralCode(raw: string | null | undefined): string {
+  if (!raw) return "";
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, "")
+    .slice(0, 24);
+}
+
+export function getPendingReferralCode(): string {
+  return normalizeReferralCode(readRaw(CRAFT_PENDING_REF_KEY));
+}
+
+export function setPendingReferralCode(code: string | null | undefined): void {
+  if (typeof window === "undefined") return;
+  const normalized = normalizeReferralCode(code);
+  try {
+    if (normalized) {
+      window.localStorage.setItem(CRAFT_PENDING_REF_KEY, normalized);
+    }
+  } catch {
+    // Ignore storage failures
+  }
+}
+
 async function syncFromApi() {
   if (!API_URL || typeof window === "undefined") return;
   const token = readRaw(CRAFT_TOKEN_KEY);
@@ -85,8 +133,23 @@ async function syncFromApi() {
     } catch {
       // Ignore transient error
     }
+
+    try {
+      const inqRes = await fetch(`${API_URL}/inquiries`, { headers });
+      if (inqRes.ok) {
+        const inqData = (await inqRes.json()) as {
+          inquiries?: SellerInquiry[];
+        };
+        if (Array.isArray(inqData.inquiries)) {
+          remoteInquiriesCache = inqData.inquiries;
+        }
+      }
+    } catch {
+      // Ignore transient error
+    }
   } else {
     remoteSavedCache = [];
+    remoteInquiriesCache = [];
   }
 
   notifyStore();
@@ -113,6 +176,11 @@ export function useCraftStore() {
         ? JSON.stringify(remoteSavedCache)
         : readRaw(CRAFT_SAVED_KEY),
     () => ""
+  );
+  const inquiriesRaw = useSyncExternalStore(
+    subscribe,
+    () => (remoteInquiriesCache ? JSON.stringify(remoteInquiriesCache) : "[]"),
+    () => "[]"
   );
 
   useEffect(() => {
@@ -149,6 +217,15 @@ export function useCraftStore() {
     }
   }, [savedRaw]);
 
+  const inquiries = useMemo<SellerInquiry[]>(() => {
+    if (!inquiriesRaw) return [];
+    try {
+      return JSON.parse(inquiriesRaw) as SellerInquiry[];
+    } catch {
+      return [];
+    }
+  }, [inquiriesRaw]);
+
   const listings = useMemo(() => {
     if (API_URL && remoteListingsCache) {
       return parsedListings;
@@ -179,6 +256,7 @@ export function useCraftStore() {
 
       const endpoint =
         payload.mode === "register" ? "/auth/register" : "/auth/login";
+      const refCode = getPendingReferralCode();
       try {
         const res = await fetch(`${API_URL}${endpoint}`, {
           method: "POST",
@@ -188,6 +266,7 @@ export function useCraftStore() {
             email: payload.email,
             password: payload.password,
             city: payload.city,
+            ...(payload.mode === "register" && refCode ? { refCode } : {}),
           }),
         });
         const data = (await res.json()) as {
@@ -200,6 +279,7 @@ export function useCraftStore() {
         }
         window.localStorage.setItem(CRAFT_TOKEN_KEY, data.token);
         window.localStorage.setItem(CRAFT_USER_KEY, JSON.stringify(data.user));
+        window.localStorage.removeItem(CRAFT_PENDING_REF_KEY);
         await syncFromApi();
         return { ok: true };
       } catch {
@@ -214,6 +294,7 @@ export function useCraftStore() {
     window.localStorage.removeItem(CRAFT_USER_KEY);
     window.localStorage.removeItem(CRAFT_TOKEN_KEY);
     remoteSavedCache = [];
+    remoteInquiriesCache = [];
     notifyStore();
     if (API_URL) {
       void syncFromApi();
@@ -363,6 +444,7 @@ export function useCraftStore() {
         }
         window.localStorage.setItem(CRAFT_TOKEN_KEY, token);
         window.localStorage.setItem(CRAFT_USER_KEY, JSON.stringify(data.user));
+        window.localStorage.removeItem(CRAFT_PENDING_REF_KEY);
         await syncFromApi();
         return { ok: true };
       } catch {
@@ -372,20 +454,101 @@ export function useCraftStore() {
     []
   );
 
-  const getGoogleAuthUrl = useCallback((nextPath?: string | null) => {
-    const next = nextPath && nextPath.startsWith("/craft") ? nextPath : "/craft";
-    return `${API_URL}/auth/google?next=${encodeURIComponent(next)}`;
+  const fetchReferrals = useCallback(async (): Promise<ReferralSummary | null> => {
+    if (typeof window === "undefined" || !API_URL) return null;
+    const token = readRaw(CRAFT_TOKEN_KEY);
+    if (!token) return null;
+    try {
+      const res = await fetch(`${API_URL}/referrals`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as Partial<ReferralSummary>;
+      if (typeof data.referralCode !== "string") return null;
+      const summary: ReferralSummary = {
+        referralCode: data.referralCode,
+        referralCount:
+          typeof data.referralCount === "number" ? data.referralCount : 0,
+        referrals: Array.isArray(data.referrals) ? data.referrals : [],
+      };
+
+      const rawUser = readRaw(CRAFT_USER_KEY);
+      if (rawUser) {
+        try {
+          const parsed = JSON.parse(rawUser) as CraftUser;
+          if (
+            parsed.referralCode !== summary.referralCode ||
+            parsed.referralCount !== summary.referralCount
+          ) {
+            window.localStorage.setItem(
+              CRAFT_USER_KEY,
+              JSON.stringify({
+                ...parsed,
+                referralCode: summary.referralCode,
+                referralCount: summary.referralCount,
+              })
+            );
+            notifyStore();
+          }
+        } catch {
+          // Ignore invalid user JSON
+        }
+      }
+      return summary;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const getGoogleAuthUrl = useCallback(
+    (nextPath?: string | null, refCode?: string | null) => {
+      const next =
+        nextPath && (nextPath === "/join" || nextPath.startsWith("/craft"))
+          ? nextPath
+          : "/craft";
+      const ref =
+        normalizeReferralCode(refCode) || getPendingReferralCode();
+      const params = new URLSearchParams({ next });
+      if (ref) params.set("ref", ref);
+      return `${API_URL}/auth/google?${params.toString()}`;
+    },
+    []
+  );
+
+  const uploadPhoto = useCallback(async (file: File): Promise<string> => {
+    const token = readRaw(CRAFT_TOKEN_KEY);
+    if (!token) {
+      throw new Error("Please sign in again before uploading a photo.");
+    }
+    const body = new FormData();
+    body.append("file", file);
+
+    const res = await fetch(`${API_URL}/uploads`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body,
+    });
+    const data = (await res.json()) as { url?: string; error?: string };
+    if (!res.ok || !data.url) {
+      throw new Error(data.error || "Could not upload image.");
+    }
+    return data.url;
   }, []);
 
   return {
     user,
     listings,
     savedIds,
+    inquiries,
     usingBackend: Boolean(API_URL),
     login,
     completeOAuthLogin,
     getGoogleAuthUrl,
+    fetchReferrals,
     logout,
+    uploadPhoto,
     addListing,
     removeListing,
     toggleSaved,

@@ -22,13 +22,16 @@ type Server struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	GoogleRedirectURI  string
+	UploadDir          string
 }
 
 type UserDTO struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
-	City  string `json:"city"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Email         string `json:"email"`
+	City          string `json:"city"`
+	ReferralCode  string `json:"referralCode,omitempty"`
+	ReferralCount int    `json:"referralCount"`
 }
 
 type ListingDTO struct {
@@ -75,6 +78,7 @@ func (s *Server) Register(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 		City     string `json:"city"`
+		RefCode  string `json:"refCode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid json body")
@@ -98,12 +102,19 @@ func (s *Server) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	referralCode, err := s.generateUniqueReferralCode(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not allocate referral id")
+		return
+	}
+	referrerID := s.resolveReferrerID(r.Context(), body.RefCode, email)
+
 	uid := uuid.New()
 	const q = `
-		INSERT INTO users (id, name, email, password_hash, city)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO users (id, name, email, password_hash, city, referral_code, referred_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 	`
-	if _, err := s.Pool.Exec(r.Context(), q, uid, name, email, hash, city); err != nil {
+	if _, err := s.Pool.Exec(r.Context(), q, uid, name, email, hash, city, referralCode, referrerID); err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505") {
 			writeError(w, http.StatusConflict, "an account with this email already exists")
 			return
@@ -121,10 +132,12 @@ func (s *Server) Register(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"token": token,
 		"user": UserDTO{
-			ID:    uid.String(),
-			Name:  name,
-			Email: email,
-			City:  city,
+			ID:            uid.String(),
+			Name:          name,
+			Email:         email,
+			City:          city,
+			ReferralCode:  referralCode,
+			ReferralCount: 0,
 		},
 	})
 }
@@ -157,6 +170,12 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user, err := s.loadUserProfile(r.Context(), uid)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load profile")
+		return
+	}
+
 	token, err := auth.IssueToken(s.JWTSecret, uid, email)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not issue token")
@@ -165,12 +184,7 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"token": token,
-		"user": UserDTO{
-			ID:    uid.String(),
-			Name:  name,
-			Email: email,
-			City:  city,
-		},
+		"user":  user,
 	})
 }
 
@@ -180,9 +194,7 @@ func (s *Server) Me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	var user UserDTO
-	const q = `SELECT id::text, name, email, city FROM users WHERE id = $1`
-	err := s.Pool.QueryRow(r.Context(), q, uid).Scan(&user.ID, &user.Name, &user.Email, &user.City)
+	user, err := s.loadUserProfile(r.Context(), uid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "user not found")
 		return
@@ -516,6 +528,60 @@ func (s *Server) CreateInquiry(w http.ResponseWriter, r *http.Request) {
 		"inquiryId": inquiryID.String(),
 		"sent":      true,
 	})
+}
+
+type SellerInquiryDTO struct {
+	ID           string `json:"id"`
+	ListingID    string `json:"listingId"`
+	ListingTitle string `json:"listingTitle"`
+	SenderName   string `json:"senderName"`
+	SenderEmail  string `json:"senderEmail"`
+	Message      string `json:"message"`
+	SentAt       string `json:"sentAt"`
+}
+
+func (s *Server) ListSellerInquiries(w http.ResponseWriter, r *http.Request) {
+	uid, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	const q = `
+		SELECT i.id::text, i.listing_id, l.title, i.sender_name, i.sender_email, i.message, i.created_at
+		FROM inquiries i
+		INNER JOIN listings l ON l.id = i.listing_id
+		WHERE l.user_id = $1
+		ORDER BY i.created_at DESC
+		LIMIT 50
+	`
+	rows, err := s.Pool.Query(r.Context(), q, uid)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load inquiries")
+		return
+	}
+	defer rows.Close()
+
+	items := []SellerInquiryDTO{}
+	for rows.Next() {
+		var dto SellerInquiryDTO
+		var createdAt time.Time
+		if err := rows.Scan(
+			&dto.ID, &dto.ListingID, &dto.ListingTitle,
+			&dto.SenderName, &dto.SenderEmail, &dto.Message, &createdAt,
+		); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to decode inquiry")
+			return
+		}
+		dto.SentAt = formatRelativeTime(createdAt)
+		items = append(items, dto)
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to iterate inquiries")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"inquiries": items})
 }
 
 type rowScanner interface {

@@ -12,18 +12,16 @@ export function SiteHeader({ active }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="border-b border-[#E4ECE7] bg-white">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 items-center px-4 py-4 sm:px-8 sm:py-5 md:grid-cols-3">
+    <header className="border-b-2 border-[#102018] bg-[#FFE14D]">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 items-center px-4 py-3.5 sm:px-8 sm:py-4 md:grid-cols-3">
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-4 text-sm font-medium md:flex"
         >
           <Link
             href="/craft"
-            className={`rounded-full px-3.5 py-1.5 transition-colors ${
-              active === "craft"
-                ? "bg-[#EEF6F1] text-[#0B3B28]"
-                : "text-[#4A5D53] hover:bg-[#F5F8F6] hover:text-[#102018]"
+            className={`rounded-full border-2 border-[#102018] px-4 py-1.5 text-sm font-semibold text-[#102018] shadow-[3px_3px_0px_#102018] ${
+              active === "craft" ? "bg-[#9EFF75]" : "bg-white"
             }`}
           >
             Craft
@@ -32,16 +30,16 @@ export function SiteHeader({ active }: SiteHeaderProps) {
 
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-full px-1 py-1 text-[#102018] md:justify-self-center"
+          className="flex items-center gap-2.5 justify-self-start rounded-full border-2 border-[#102018] bg-white px-3.5 py-1 text-[#102018] shadow-[3px_3px_0px_#102018] md:justify-self-center"
         >
           <Image
             src="/logo.jpg"
             alt="BUILDMATES logo"
-            width={36}
-            height={36}
-            className="h-8 w-8 rounded-full object-cover"
+            width={32}
+            height={32}
+            className="h-7 w-7 rounded-full object-cover"
           />
-          <span className="text-base font-semibold tracking-[-0.015em] sm:text-lg">
+          <span className="text-sm font-semibold tracking-[-0.015em] sm:text-base">
             BUILDMATES
           </span>
         </Link>
@@ -49,7 +47,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
         <div className="flex items-center justify-end gap-2">
           <Link
             href="/join"
-            className="inline-flex min-h-[40px] items-center rounded-full bg-[#7f00ff] px-4 py-2 text-xs font-semibold text-white sm:px-5 sm:text-sm"
+            className="inline-flex min-h-[40px] items-center rounded-full border-2 border-[#102018] bg-[#7f00ff] px-4 py-2 text-xs font-semibold text-white shadow-[3px_3px_0px_#102018] sm:px-5 sm:text-sm"
           >
             Join
           </Link>
@@ -58,7 +56,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
             aria-expanded={menuOpen}
             aria-label="Toggle navigation menu"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#DDE6E0] text-[#102018] transition-colors hover:bg-[#F5F8F6] md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#102018] bg-white text-[#102018] shadow-[3px_3px_0px_#102018] md:hidden"
           >
             <svg
               viewBox="0 0 24 24"

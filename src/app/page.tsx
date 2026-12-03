@@ -1,8 +1,8 @@
+import { HardwareCircularShowcase } from "@/components/HardwareCircularShowcase";
 import { HeroSection } from "@/components/HeroSection";
 import { LandingCtaBand } from "@/components/LandingCtaBand";
 import { MembersBehindSection } from "@/components/MembersBehindSection";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SplitShowcaseSections } from "@/components/SplitShowcaseSections";
 import TextLoop from "@/components/TextLoop";
 
 export default function Home() {
@@ -39,7 +39,7 @@ export default function Home() {
           />
         </div>
       </section>
-      <SplitShowcaseSections />
+      <HardwareCircularShowcase />
       <MembersBehindSection />
       <LandingCtaBand />
       <SiteFooter />

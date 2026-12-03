@@ -4,8 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useMemo, useState } from "react";
-import { formatInr } from "@/lib/craftData";
+import { formatInr, getCategoryPalette } from "@/lib/craftData";
 import { useCraftStore } from "@/lib/useCraftStore";
+import Grainient from "./Grainient";
 import { ArrowRightIcon, CheckIcon } from "./Icons";
 
 interface CraftDetailViewProps {
@@ -90,13 +91,28 @@ export function CraftDetailView({ id }: CraftDetailViewProps) {
 
       <div className="mt-6 grid gap-10 lg:grid-cols-[1.05fr_1fr]">
         {/* Component Visual */}
-        <div className="flex min-h-[320px] items-center justify-center border border-[#DDE6E0] bg-[#F7FAF8] p-8 sm:min-h-[420px]">
+        <div className="relative flex min-h-[320px] items-center justify-center overflow-hidden border border-[#DDE6E0] bg-[#F7FAF8] p-8 sm:min-h-[420px]">
+          <div className="pointer-events-none absolute inset-0">
+            <Grainient
+              colors={getCategoryPalette(listing.category)}
+              angle={55}
+              flow={0.8}
+              silk={0.35}
+              grainAmount={0.08}
+              interactive={false}
+              intro={false}
+            />
+          </div>
           <Image
             src={listing.image}
             alt={listing.title}
             width={420}
             height={320}
-            className="max-h-[300px] w-auto object-contain"
+            unoptimized={
+              listing.image.startsWith("/api/") ||
+              listing.image.startsWith("data:")
+            }
+            className="relative z-10 max-h-[300px] w-auto object-contain"
           />
         </div>
 
@@ -277,6 +293,10 @@ export function CraftDetailView({ id }: CraftDetailViewProps) {
                     alt={item.title}
                     width={160}
                     height={120}
+                    unoptimized={
+                      item.image.startsWith("/api/") ||
+                      item.image.startsWith("data:")
+                    }
                     className="h-24 w-auto object-contain"
                   />
                 </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { BrandCornerLogo } from "@/components/BrandCornerLogo";
 import { JoinSection } from "@/components/JoinSection";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
   title: "Join — BUILDMATES",
@@ -11,12 +11,11 @@ export const metadata: Metadata = {
 
 export default function JoinPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#102018]">
-      <SiteHeader active="join" />
-      <main className="flex-1">
+    <main className="min-h-screen bg-[#F3F8FF] text-[#102018]">
+      <BrandCornerLogo />
+      <Suspense fallback={null}>
         <JoinSection />
-      </main>
-      <SiteFooter />
-    </div>
+      </Suspense>
+    </main>
   );
 }

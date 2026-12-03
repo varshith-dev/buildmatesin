@@ -4,10 +4,18 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "thumb.wikimedia.org",
+      },
+    ],
+  },
   async rewrites() {
     const backendUrl =
       process.env.CRAFT_BACKEND_URL?.replace(/\/$/, "") ||
-      "http://144.24.123.252";
+      "https://api.buildmates.in";
     return [
       {
         source: "/api/backend/:path*",

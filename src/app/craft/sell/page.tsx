@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
+import { BrandCornerLogo } from "@/components/BrandCornerLogo";
 import { CraftSellForm } from "@/components/CraftSellForm";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
   title: "Sell Component — Craft Marketplace",
@@ -11,12 +10,9 @@ export const metadata: Metadata = {
 
 export default function CraftSellPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#102018]">
-      <SiteHeader active="craft" />
-      <main className="flex-1">
-        <CraftSellForm />
-      </main>
-      <SiteFooter />
-    </div>
+    <main className="min-h-screen bg-white pt-14 text-[#102018] sm:pt-16">
+      <BrandCornerLogo />
+      <CraftSellForm />
+    </main>
   );
 }
