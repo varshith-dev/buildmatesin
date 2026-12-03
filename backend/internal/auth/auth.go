@@ -19,6 +19,7 @@ const userIDKey contextKey = "craft_user_id"
 type Claims struct {
 	UserID string `json:"uid"`
 	Email  string `json:"email"`
+	Role   string `json:"role,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -49,7 +50,23 @@ func IssueToken(secret string, userID uuid.UUID, email string) (string, error) {
 	return token.SignedString([]byte(secret))
 }
 
-func ParseToken(secret, raw string) (uuid.UUID, error) {
+func IssueAdminToken(secret, email string) (string, error) {
+	now := time.Now()
+	claims := Claims{
+		UserID: uuid.Nil.String(),
+		Email:  strings.ToLower(strings.TrimSpace(email)),
+		Role:   "admin",
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   "admin",
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(12 * time.Hour)),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString([]byte(secret))
+}
+
+func ParseClaims(secret, raw string) (*Claims, error) {
 	token, err := jwt.ParseWithClaims(raw, &Claims{}, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")
@@ -57,11 +74,19 @@ func ParseToken(secret, raw string) (uuid.UUID, error) {
 		return []byte(secret), nil
 	})
 	if err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
 	claims, ok := token.Claims.(*Claims)
 	if !ok || !token.Valid {
-		return uuid.Nil, errors.New("invalid token")
+		return nil, errors.New("invalid token")
+	}
+	return claims, nil
+}
+
+func ParseToken(secret, raw string) (uuid.UUID, error) {
+	claims, err := ParseClaims(secret, raw)
+	if err != nil {
+		return uuid.Nil, err
 	}
 	return uuid.Parse(claims.UserID)
 }
@@ -100,6 +125,39 @@ func OptionalAuth(secret string, next http.HandlerFunc) http.HandlerFunc {
 			if uid, err := ParseToken(secret, raw); err == nil {
 				r = r.WithContext(context.WithValue(r.Context(), userIDKey, uid))
 			}
+		}
+		next(w, r)
+	}
+}
+
+func RequireAdmin(secret string, adminEmails []string, next http.HandlerFunc) http.HandlerFunc {
+	allowed := make(map[string]struct{}, len(adminEmails))
+	for _, e := range adminEmails {
+		if v := strings.ToLower(strings.TrimSpace(e)); v != "" {
+			allowed[v] = struct{}{}
+		}
+	}
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		header := strings.TrimSpace(r.Header.Get("Authorization"))
+		if !strings.HasPrefix(header, "Bearer ") {
+			http.Error(w, `{"error":"admin authorization required"}`, http.StatusUnauthorized)
+			return
+		}
+		raw := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
+		claims, err := ParseClaims(secret, raw)
+		if err != nil {
+			http.Error(w, `{"error":"invalid or expired admin token"}`, http.StatusUnauthorized)
+			return
+		}
+		if claims.Role != "admin" {
+			if _, ok := allowed[strings.ToLower(strings.TrimSpace(claims.Email))]; !ok {
+				http.Error(w, `{"error":"forbidden: admin access required"}`, http.StatusForbidden)
+				return
+			}
+		}
+		if uid, parseErr := uuid.Parse(claims.UserID); parseErr == nil && uid != uuid.Nil {
+			r = r.WithContext(context.WithValue(r.Context(), userIDKey, uid))
 		}
 		next(w, r)
 	}

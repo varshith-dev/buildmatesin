@@ -215,14 +215,23 @@ export function JoinSection() {
                 </div>
 
                 <div className="mt-4 space-y-2.5 border-t-2 border-[#102018] pt-4">
-                  <div className="border-2 border-[#102018] bg-white px-3 py-2.5">
-                    <p className="text-[11px] font-medium text-[#3F5248]">
-                      Your share link
-                    </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="w-full border-2 border-[#102018] bg-white px-3 py-2.5 text-left transition-colors hover:bg-[#F7FAF8] cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-[#3F5248]">
+                        Your share link
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#0F7B4F]">
+                        {copied ? "Copied" : "Click to copy"}
+                      </span>
+                    </div>
                     <p className="mt-1 truncate font-mono text-xs font-bold text-[#102018]">
                       {sharePath || "Generating link..."}
                     </p>
-                  </div>
+                  </button>
                   <div className="flex items-center justify-between border-2 border-[#102018] bg-white px-3 py-2.5">
                     <div>
                       <p className="text-[11px] font-medium text-[#3F5248]">

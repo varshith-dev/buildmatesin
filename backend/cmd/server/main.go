@@ -45,6 +45,8 @@ func main() {
 		GoogleClientSecret: cfg.GoogleClientSecret,
 		GoogleRedirectURI:  cfg.GoogleRedirectURI,
 		UploadDir:          cfg.UploadDir,
+		AdminEmails:        cfg.AdminEmails,
+		AdminPasscode:      cfg.AdminPasscode,
 	}
 
 	mux := http.NewServeMux()
@@ -70,6 +72,12 @@ func main() {
 
 	mux.HandleFunc("POST /api/listings/{id}/inquiries", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.CreateInquiry))
 	mux.HandleFunc("GET /api/inquiries", auth.RequireAuth(cfg.JWTSecret, cfg.FrontendURL, s.ListSellerInquiries))
+
+	mux.HandleFunc("POST /api/admin/login", s.AdminLogin)
+	mux.HandleFunc("GET /api/admin/overview", auth.RequireAdmin(cfg.JWTSecret, cfg.AdminEmails, s.AdminOverview))
+	mux.HandleFunc("DELETE /api/admin/listings/{id}", auth.RequireAdmin(cfg.JWTSecret, cfg.AdminEmails, s.AdminDeleteListing))
+	mux.HandleFunc("DELETE /api/admin/users/{id}", auth.RequireAdmin(cfg.JWTSecret, cfg.AdminEmails, s.AdminDeleteUser))
+	mux.HandleFunc("GET /api/admin/export", auth.RequireAdmin(cfg.JWTSecret, cfg.AdminEmails, s.AdminExport))
 
 	// Handle share.buildmates.in/<code> and redirect direct browser hits on api.buildmates.in to buildmates.in
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +151,7 @@ func withCORS(origins string, next http.Handler) http.Handler {
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

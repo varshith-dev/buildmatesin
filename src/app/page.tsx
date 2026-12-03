@@ -10,10 +10,10 @@ export default function Home() {
     <main className="min-h-screen bg-white text-[#102018]">
       <HeroSection />
       <section
-        className="flex h-[56px] w-full items-center overflow-hidden bg-white sm:h-[68px]"
+        className="flex h-[56px] w-full items-center justify-center overflow-hidden bg-white sm:h-[68px]"
         aria-label="Hardware disciplines ribbon"
       >
-        <div className="w-full">
+        <div className="w-[1080px] shrink-0 lg:w-full">
           <TextLoop
             text="BUILDMATES ✦ ARDUINO ✦ RASPBERRY PI ✦ 3D PRINTING ✦ VLSI ✦ IOT"
             shape="line"

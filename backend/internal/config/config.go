@@ -17,6 +17,8 @@ type Config struct {
 	GoogleClientSecret string
 	GoogleRedirectURI  string
 	UploadDir          string
+	AdminEmails        []string
+	AdminPasscode      string
 }
 
 // Load reads environment variables, optionally loading a local .env file if present.
@@ -33,6 +35,8 @@ func Load() (Config, error) {
 		GoogleClientSecret: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
 		GoogleRedirectURI:  strings.TrimSpace(os.Getenv("GOOGLE_REDIRECT_URI")),
 		UploadDir:          getEnv("UPLOAD_DIR", "./uploads"),
+		AdminEmails:        parseList(os.Getenv("ADMIN_EMAILS")),
+		AdminPasscode:      strings.TrimSpace(os.Getenv("ADMIN_PASSCODE")),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -47,6 +51,18 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func parseList(raw string) []string {
+	parts := strings.Split(raw, ",")
+	var out []string
+	for _, p := range parts {
+		v := strings.ToLower(strings.TrimSpace(p))
+		if v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func loadDotEnv(path string) error {

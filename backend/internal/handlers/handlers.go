@@ -23,6 +23,8 @@ type Server struct {
 	GoogleClientSecret string
 	GoogleRedirectURI  string
 	UploadDir          string
+	AdminEmails        []string
+	AdminPasscode      string
 }
 
 type UserDTO struct {
