@@ -5,16 +5,9 @@ import React from "react";
 import haripavanImg from "../../images/haripavanhr (2).png";
 import likhithImg from "../../images/likith (2).png";
 import prudhviImg from "../../images/prudvin8n (2).png";
-import referralCommunityLogo from "../../images/Referral Community Logo (2) (2).png";
 import saipremImg from "../../images/saiprem (2).png";
 import varshithImg from "../../images/varshith (2).png";
 import Grainient from "./Grainient";
-
-interface MemberRole {
-  title: string;
-  org: string;
-  logoSrc?: string | StaticImageData;
-}
 
 interface CommunityMember {
   id: string;
@@ -22,7 +15,6 @@ interface CommunityMember {
   linkedin: string;
   initials: string;
   palette: string[];
-  roles: MemberRole[];
   photoSrc?: string | StaticImageData;
 }
 
@@ -34,17 +26,6 @@ const COMMUNITY_INITIATORS: CommunityMember[] = [
     initials: "SP",
     palette: ["#F4FCF8", "#DCF5EA", "#A8E9CA", "#5CCFA0"],
     photoSrc: saipremImg,
-    roles: [
-      {
-        title: "Senior Silicon AI ML CAD Engineer",
-        org: "AMD",
-      },
-      {
-        title: "Founder",
-        org: "BUILDMATES",
-        logoSrc: "/logo.jpg",
-      },
-    ],
   },
   {
     id: "hari-pavan",
@@ -53,12 +34,6 @@ const COMMUNITY_INITIATORS: CommunityMember[] = [
     initials: "HP",
     palette: ["#FFF7F3", "#FFE8DC", "#FFC7AB", "#F59365"],
     photoSrc: haripavanImg,
-    roles: [
-      {
-        title: "Manager – HR Business Partnering & Talent Acquisition",
-        org: "ANAROCK",
-      },
-    ],
   },
 ];
 
@@ -71,18 +46,6 @@ const COMMUNITY_SUPPORTERS: CommunityMember[] = [
     initials: "PN",
     palette: ["#F8FFF2", "#E6FFD6", "#C2FA9E", "#8AE85C"],
     photoSrc: prudhviImg,
-    roles: [
-      {
-        title: "Machine Learning Engineer (Applied Research)",
-        org: "Tata Consultancy Services · Hyderabad",
-      },
-      {
-        title: "n8n Ambassador",
-        org: "Hyderabad",
-        logoSrc:
-          "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/N8n-logo-new.svg/3840px-N8n-logo-new.svg.png",
-      },
-    ],
   },
   {
     id: "likhith-jakka",
@@ -91,17 +54,6 @@ const COMMUNITY_SUPPORTERS: CommunityMember[] = [
     initials: "LJ",
     palette: ["#F5F9FF", "#E3EEFF", "#B5D2FF", "#6BA3FA"],
     photoSrc: likhithImg,
-    roles: [
-      {
-        title: "Software Engineer II",
-        org: "ArcelorMittal Global Business & Technologies",
-      },
-      {
-        title: "Founder",
-        org: "Referral Community",
-        logoSrc: referralCommunityLogo,
-      },
-    ],
   },
   {
     id: "paladugu-varshith-chowdary",
@@ -110,12 +62,6 @@ const COMMUNITY_SUPPORTERS: CommunityMember[] = [
     initials: "PV",
     palette: ["#F8F7FF", "#ECE9FF", "#CCC4FF", "#9487F5"],
     photoSrc: varshithImg,
-    roles: [
-      {
-        title: "Founder",
-        org: "HACKWAYS",
-      },
-    ],
   },
 ];
 
@@ -168,37 +114,13 @@ function MemberCard({ member }: { member: CommunityMember }) {
         )}
       </div>
 
-      {/* Member Name, Experience & LinkedIn */}
-      <div className="flex flex-1 flex-col p-3 sm:p-4">
+      {/* Member Name & LinkedIn */}
+      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
         <h4 className="text-xs font-semibold leading-snug tracking-[-0.015em] text-[#102018] sm:text-base">
           {member.name}
         </h4>
 
-        <div className="mt-2 space-y-2.5 sm:mt-2.5 sm:space-y-3">
-          {member.roles.map((role) => (
-            <div key={`${role.title}-${role.org}`} className="space-y-1.5">
-              {role.logoSrc ? (
-                <Image
-                  src={role.logoSrc}
-                  alt={role.org}
-                  width={120}
-                  height={36}
-                  className="h-5 w-auto object-contain object-left sm:h-6"
-                />
-              ) : null}
-              <div>
-                <p className="text-[11px] font-medium leading-snug text-[#102018] sm:text-xs">
-                  {role.title}
-                </p>
-                <p className="text-[10px] leading-snug text-[#4A5D53] sm:text-[11px]">
-                  {role.org}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-auto pt-3 sm:pt-4">
+        <div className="pt-3 sm:pt-4">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE6E0] bg-[#F7FAF8] px-2.5 py-1 text-[11px] font-medium text-[#102018] group-hover:border-[#102018] sm:px-3 sm:py-1.5 sm:text-xs">
             <LinkedInIcon />
             LinkedIn
