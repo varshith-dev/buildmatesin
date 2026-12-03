@@ -134,10 +134,10 @@ export function SplitShowcaseSections() {
                 </p>
                 <div className="mt-7">
                   <Link
-                    href="/tracks"
+                    href="/craft"
                     className="inline-flex items-center gap-2 text-sm font-semibold text-[#0F7B4F] transition-colors hover:text-[#0B3B28]"
                   >
-                    Explore {section.discipline} track
+                    Browse {section.discipline} components
                     <ArrowRightIcon className="h-4 w-4" />
                   </Link>
                 </div>

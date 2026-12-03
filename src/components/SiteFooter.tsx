@@ -20,12 +20,6 @@ export function SiteFooter() {
           <span>BUILDMATES</span>
         </Link>
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium">
-          <Link href="/how-it-works" className="hover:text-[#102018]">
-            How it works
-          </Link>
-          <Link href="/tracks" className="hover:text-[#102018]">
-            Tracks
-          </Link>
           <Link href="/craft" className="hover:text-[#102018]">
             Craft
           </Link>

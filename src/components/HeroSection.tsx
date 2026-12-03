@@ -42,18 +42,6 @@ export function HeroSection() {
               className="hidden items-center gap-6 text-sm font-medium text-white/90 md:flex"
             >
               <Link
-                href="/how-it-works"
-                className="rounded-full px-3 py-1.5 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-              >
-                How it works
-              </Link>
-              <Link
-                href="/tracks"
-                className="rounded-full px-3 py-1.5 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-              >
-                Tracks
-              </Link>
-              <Link
                 href="/craft"
                 className="rounded-full px-3 py-1.5 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
               >
@@ -80,12 +68,6 @@ export function HeroSection() {
 
             {/* Right Controls */}
             <div className="flex items-center justify-end gap-2">
-              <Link
-                href="/tracks"
-                className="hidden items-center rounded-full px-4 py-2 text-sm font-medium text-white/95 transition-colors hover:bg-white/15 hover:text-white sm:inline-flex"
-              >
-                Explore
-              </Link>
               <Link
                 href="/join"
                 className="inline-flex min-h-[40px] items-center rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0B3B28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm"
@@ -124,20 +106,6 @@ export function HeroSection() {
               aria-label="Mobile navigation"
               className="relative z-30 mx-4 mt-3 flex flex-col gap-1 rounded-2xl bg-[#072B1E]/95 p-2 text-sm font-medium text-white shadow-lg backdrop-blur-md md:hidden"
             >
-              <Link
-                href="/how-it-works"
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-xl px-4 hover:bg-white/10"
-              >
-                How it works
-              </Link>
-              <Link
-                href="/tracks"
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-xl px-4 hover:bg-white/10"
-              >
-                Tracks
-              </Link>
               <Link
                 href="/craft"
                 onClick={() => setMenuOpen(false)}
@@ -233,10 +201,10 @@ export function HeroSection() {
             <ArrowRightIcon className="h-4 w-4" />
           </Link>
           <Link
-            href="/tracks"
+            href="/craft"
             className="inline-flex h-12 w-full items-center justify-center rounded-full border border-[#DDE6E0] bg-white px-7 text-sm font-semibold text-[#102018] sm:h-11 sm:w-auto"
           >
-            Browse build tracks
+            Browse Craft
           </Link>
         </div>
       </div>
