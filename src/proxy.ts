@@ -20,6 +20,21 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(target, 307);
   }
 
+  if (["/jobs", "/discussions", "/events"].includes(request.nextUrl.pathname)) {
+    const page = request.nextUrl.clone();
+    page.pathname = "/community" + page.pathname + ".html";
+    return NextResponse.rewrite(page);
+  }
+  if (request.nextUrl.pathname === "/invite") {
+    const target = request.nextUrl.clone();
+    target.pathname = "/join";
+    return NextResponse.redirect(target, 307);
+  }
+  if (request.nextUrl.pathname === "/") {
+    const home = request.nextUrl.clone();
+    home.pathname = "/community/index.html";
+    return NextResponse.rewrite(home);
+  }
   return NextResponse.next();
 }
 

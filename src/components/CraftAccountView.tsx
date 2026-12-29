@@ -14,6 +14,7 @@ export function CraftAccountView() {
   const nextPath = searchParams.get("next");
   const gtoken = searchParams.get("gtoken");
   const gerror = searchParams.get("gerror") ?? "";
+  const board = ["/craft/jobs", "/craft/events", "/craft/discussions"].includes(nextPath || "") ? nextPath?.slice(6) : null;
   const safeNext =
     nextPath && (nextPath === "/join" || nextPath.startsWith("/craft"))
       ? nextPath
@@ -33,10 +34,11 @@ export function CraftAccountView() {
     handledTokenRef.current = gtoken;
     void completeOAuthLogin(gtoken).then((res) => {
       if (res.ok) {
-        router.replace(safeNext || "/craft");
+        if (board) window.location.assign(board);
+        else router.replace(safeNext || "/craft");
       }
     });
-  }, [gtoken, completeOAuthLogin, router, safeNext]);
+  }, [board, gtoken, completeOAuthLogin, router, safeNext]);
 
   if (!user) {
     return (
@@ -45,7 +47,8 @@ export function CraftAccountView() {
           nextPath={safeNext}
           initialError={gerror}
           onSuccess={() => {
-            if (safeNext) router.push(safeNext);
+            if (board) window.location.assign(board);
+            else if (safeNext) router.push(safeNext);
           }}
         />
       </section>

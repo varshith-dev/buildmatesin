@@ -6,7 +6,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-[#DDE6E0] bg-white py-10">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-sm text-[#455A4F] sm:flex-row sm:px-8">
-        <Link
+        <a
           href="/"
           className="flex items-center gap-2.5 font-semibold tracking-tight text-[#102018]"
         >
@@ -18,7 +18,7 @@ export function SiteFooter() {
             className="h-7 w-7 rounded-full object-cover"
           />
           <span>BUILDMATES</span>
-        </Link>
+        </a>
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium">
           <Link href="/craft" className="hover:text-[#102018]">
             Craft

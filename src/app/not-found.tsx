@@ -48,13 +48,13 @@ export default function NotFoundPage() {
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Link
+              <a
                 href="/"
                 className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border-2 border-[#102018] bg-[#7f00ff] px-5 text-sm font-semibold text-white shadow-[4px_4px_0px_#102018]"
               >
                 Back to home
                 <ArrowRightIcon className="h-4 w-4" />
-              </Link>
+              </a>
               <Link
                 href="/craft"
                 className="inline-flex h-11 flex-1 items-center justify-center rounded-full border-2 border-[#102018] bg-white px-5 text-sm font-semibold text-[#102018] shadow-[4px_4px_0px_#102018]"

@@ -6,7 +6,6 @@ import haripavanImg from "../../images/haripavanhr (2).png";
 import likhithImg from "../../images/likith (2).png";
 import prudhviImg from "../../images/prudvin8n (2).png";
 import saipremImg from "../../images/saiprem (2).png";
-import varshithImg from "../../images/varshith (2).png";
 import Grainient from "./Grainient";
 
 interface CommunityMember {
@@ -57,17 +56,6 @@ const COMMUNITY_SUPPORTERS: CommunityMember[] = [
   },
 ];
 
-const COMMUNITY_ENABLER: CommunityMember[] = [
-  {
-    id: "paladugu-varshith-chowdary",
-    name: "Paladugu Varshith Chowdary",
-    linkedin: "https://www.linkedin.com/in/varshith-code/",
-    initials: "PV",
-    palette: ["#F8F7FF", "#ECE9FF", "#CCC4FF", "#9487F5"],
-    photoSrc: varshithImg,
-  },
-];
-
 const MEMBER_GROUPS = [
   {
     title: "Community Initiators",
@@ -80,13 +68,6 @@ const MEMBER_GROUPS = [
     titleClass: "text-[#4A5D53]",
     wrapperClass: "mx-auto mt-4 grid max-w-xl grid-cols-2 gap-3 sm:gap-5",
     members: COMMUNITY_SUPPORTERS,
-  },
-  {
-    title: "Community Enabler",
-    titleClass: "text-[#4A5D53]",
-    wrapperClass:
-      "mx-auto mt-4 grid max-w-[280px] grid-cols-1 gap-3 sm:gap-5",
-    members: COMMUNITY_ENABLER,
   },
 ];
 

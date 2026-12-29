@@ -44,3 +44,16 @@ backend/craft-api*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Runtime data stays on the host
+.community-data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+*.dump
+*.sql.gz
+backend/uploads/
+credentials*.json
+client_secret*.json
+*.key

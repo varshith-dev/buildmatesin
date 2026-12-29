@@ -10,7 +10,7 @@ import {
   useCraftStore,
   type ReferralSummary,
 } from "@/lib/useCraftStore";
-import referralCommunityLogo from "../../images/Referral Community Logo (2) (2).png";
+
 import { ArrowRightIcon, CheckIcon } from "./Icons";
 
 type SocialPlatform = "whatsapp" | "linkedin" | "instagram" | "x";
@@ -28,13 +28,18 @@ const BUILDMATES_SOCIALS: SocialLinkItem[] = [
     platform: "whatsapp",
   },
   {
+    title: "WhatsApp Channel",
+    href: "https://whatsapp.com/channel/0029VbDxvvXKQuJIHinD6L1i",
+    platform: "whatsapp",
+  },
+  {
     title: "LinkedIn",
     href: "https://www.linkedin.com/company/buildmates_in/",
     platform: "linkedin",
   },
   {
     title: "Instagram",
-    href: "https://www.instagram.com/buildmates.hq",
+    href: "https://www.instagram.com/buildmates_in",
     platform: "instagram",
   },
   {
@@ -44,18 +49,7 @@ const BUILDMATES_SOCIALS: SocialLinkItem[] = [
   },
 ];
 
-const REFERRAL_SOCIALS: SocialLinkItem[] = [
-  {
-    title: "LinkedIn",
-    href: "https://www.linkedin.com/company/referralcommunity/",
-    platform: "linkedin",
-  },
-  {
-    title: "Instagram",
-    href: "https://www.instagram.com/referralcommunity",
-    platform: "instagram",
-  },
-];
+
 
 function PlatformLogo({ platform }: { platform: SocialPlatform }) {
   switch (platform) {
@@ -365,36 +359,7 @@ export function JoinSection() {
               ))}
             </div>
 
-            {/* Referral Community */}
-            <div className="mt-6 border-t-2 border-[#102018] pt-5">
-              <div className="flex items-center gap-2.5">
-                <Image
-                  src={referralCommunityLogo}
-                  alt="Referral Community logo"
-                  width={120}
-                  height={32}
-                  className="h-7 w-auto object-contain"
-                />
-                <span className="text-xs font-semibold text-[#102018]">
-                  Referral Community
-                </span>
-              </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
-                {REFERRAL_SOCIALS.map((item) => (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex min-h-[42px] items-center justify-center gap-2 border-2 border-[#102018] bg-white px-3 py-2 text-xs font-semibold text-[#102018] shadow-[3px_3px_0px_#102018]"
-                  >
-                    <PlatformLogo platform={item.platform} />
-                    {item.title}
-                  </a>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       </div>

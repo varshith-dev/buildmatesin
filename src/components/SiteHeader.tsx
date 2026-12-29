@@ -28,7 +28,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
           </Link>
         </nav>
 
-        <Link
+        <a
           href="/"
           className="flex items-center gap-2.5 justify-self-start rounded-full border-2 border-[#102018] bg-white px-3.5 py-1 text-[#102018] shadow-[3px_3px_0px_#102018] md:justify-self-center"
         >
@@ -42,7 +42,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
           <span className="text-sm font-semibold tracking-[-0.015em] sm:text-base">
             BUILDMATES
           </span>
-        </Link>
+        </a>
 
         <div className="flex items-center justify-end gap-2">
           <Link
