@@ -21,6 +21,7 @@ function database(){
     owner TEXT NOT NULL,name TEXT NOT NULL,body TEXT,created INTEGER,kind TEXT);
     CREATE UNIQUE INDEX IF NOT EXISTS attend ON responses(parent,owner) WHERE kind='events';
     CREATE INDEX IF NOT EXISTS thread ON responses(parent,created);`)
+  db.exec("CREATE TABLE IF NOT EXISTS durations(parent TEXT PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, minutes INTEGER NOT NULL)")
   return db
 }
 async function member(req){
@@ -47,7 +48,7 @@ async function run(req,write){
     if(write&&!me)return fail('Sign in to Craft and try again.',401)
     db=database()
     if(!write){
-      const posts=db.prepare(`SELECT id,name,title,body,tag,place,company,link,start,created,owner=? AS mine FROM posts WHERE board=? ORDER BY created DESC LIMIT 300`).all(me,board)
+      const posts=db.prepare(`SELECT id,name,title,body,tag,place,company,link,start,created,(SELECT minutes FROM durations WHERE parent=posts.id) AS minutes,owner=? AS mine FROM posts WHERE board=? ORDER BY created DESC LIMIT 300`).all(me,board)
       const responses=db.prepare(`SELECT id,name,body,created,owner=? AS mine FROM responses WHERE parent=? AND (kind='discussions' OR owner=? OR ?=1) ORDER BY created`)
       const count=db.prepare("SELECT count(*) AS total FROM responses WHERE parent=?")
       for(const p of posts){
@@ -86,7 +87,12 @@ async function run(req,write){
       if(!title||!tag||(board!=='discussions'&&!place)||(board==='jobs'&&!company))return fail('Complete all required fields.')
       if(link&&!validURL(link))return fail('Use an HTTPS link.')
       if(board==='events'&&(!Number.isFinite(start)||start<=now))return fail('Choose a future date and time in India.')
+      const minutes=Number(data.minutes??60)
+      if(board==='events'&&(!Number.isInteger(minutes)||minutes<1||minutes>10080))return fail('Enter a duration between 1 and 10080 minutes.')
+      db.exec('BEGIN IMMEDIATE')
       db.prepare('INSERT INTO posts VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(key,board,me,user.name,title,body,tag,place,company,link,start,now)
+      if(board==='events')db.prepare('INSERT INTO durations VALUES(?,?)').run(key,minutes)
+      db.exec('COMMIT')
     }else return fail('Unknown action.')
     return json({id:key},201)
   }catch(error){

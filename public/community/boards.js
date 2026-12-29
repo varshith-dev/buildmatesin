@@ -59,10 +59,17 @@ function render(){
   if(!talk)card.append(el('p',events?date(p.start,true)+' · '+p.place:p.company+' · '+p.place,'meta'))
   card.append(el('p',p.body))
   if(p.link){
-   const a=el('a',events?'Event details':jobs?'View opening':'View resource','button')
+   const a=el('a',events?(new URL(p.link).hostname==='meet.google.com'?'Join Google Meet':'Event details'):jobs?'View opening':'View resource','button')
    a.href=p.link;a.rel='noopener noreferrer nofollow';a.target='_blank';actions.append(a)
   }
   if(events){
+   if(p.start>Date.now()){
+    const calendar=el('a','Add to Google Calendar','button')
+    calendar.href=googleCalendarURL(p)
+    calendar.target='_blank'
+    calendar.rel='noopener noreferrer'
+    actions.append(calendar)
+   }
    const attending=p.responses.find(r=>r.mine)
    actions.append(el('small',p.total+' going'))
    if(p.start>Date.now())actions.append(button(attending?'Cancel RSVP':'RSVP',()=>compose(attending?'withdraw':'respond',p,attending),''))
@@ -114,10 +121,14 @@ function compose(action,p,r){
   field('title',events?'Event name':jobs?'Job title':'Discussion title')
   if(jobs)field('company','Company','text',100)
   field('tag',events?'Format':jobs?'Job type':'Topic','select')
-  if(events)field('start','Date and time (IST)','datetime-local')
+  if(events){
+   field('start','Date and time (IST)','datetime-local')
+   field('minutes','Duration in minutes','number')
+   Object.assign(form.elements.minutes,{min:1,max:10080,value:60})
+  }
   if(!talk)field('place',events?'Venue or online platform':'Location or remote','text',100)
   field('body',jobs?'Role and how to apply':'Details','textarea',2400)
-  field('link',events?'Registration link (optional)':jobs?'Job link (optional)':'Resource link (optional)','url',500,'https://')
+  field('link',events?'Public registration or Google Meet link (optional)':jobs?'Job link (optional)':'Resource link (optional)','url',500,'https://')
  }else{
   if(p)form.append(el('p',p.title,'meta'))
   if(!remove&&!events)field('body',talk?'Your reply':request?'Your experience and contact':'Candidate, fit and contact','textarea',2300)

@@ -29,6 +29,30 @@ func main() {
 	}
 	defer pool.Close()
 
+	if os.Getenv("CRAFT_REQUIRE_RESTORED_OWNER") == "1" {
+		owner := strings.ToLower(strings.TrimSpace(os.Getenv("CRAFT_OWNER_EMAIL")))
+		permitted := false
+		for _, email := range cfg.AdminEmails {
+			if strings.EqualFold(owner, strings.TrimSpace(email)) {
+				permitted = true
+			}
+		}
+		if !permitted || owner == "" || len(os.Getenv("JWT_SECRET")) < 32 || cfg.JWTSecret == "dev-insecure-secret-change-in-production" {
+			log.Fatal("staging requires a verified owner in ADMIN_EMAILS and a fresh session secret")
+		}
+		if cfg.GoogleClientID == "" || cfg.GoogleClientSecret == "" || cfg.GoogleRedirectURI == "" {
+			log.Fatal("Google OAuth settings are required")
+		}
+		if info, err := os.Stat(cfg.UploadDir); err != nil || !info.IsDir() {
+			log.Fatal("restore the uploads directory before starting")
+		}
+		var matched bool
+		err := pool.QueryRow(ctx, "SELECT count(*) = 1 AND bool_and(id = $1::uuid) FROM users WHERE lower(email) = $2", os.Getenv("CRAFT_OWNER_ID"), owner).Scan(&matched)
+		if err != nil || !matched {
+			log.Fatal("restored owner identity check failed")
+		}
+	}
+
 	if err := db.RunMigrations(ctx, pool); err != nil {
 		log.Fatalf("migration error: %v", err)
 	}

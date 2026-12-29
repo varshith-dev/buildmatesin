@@ -1,0 +1,24 @@
+[Unit]
+Description=Buildmates Craft API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=craft
+Group=craft
+WorkingDirectory=/var/lib/craft
+StateDirectory=craft
+StateDirectoryMode=0700
+EnvironmentFile=/etc/buildmates/craft.env
+Environment=CRAFT_REQUIRE_RESTORED_OWNER=1
+ExecStart=/usr/local/bin/craft-api
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
