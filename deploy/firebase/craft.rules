@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true && request.auth.token.email == 'OWNER_EMAIL';
+    }
+    function member() {
+      return admin() || (request.auth != null && request.auth.uid in []);
+    }
+    function mine(uid) { return member() && request.auth.uid == uid; }
+    function valid(s,n) { return s is string && s.size()>0 && s.size()<=n; }
+    match /listings/{id} {
+      allow read: if member();
+      allow create: if mine(request.resource.data.seller)
+        && request.resource.data.keys().hasOnly(['seller','name','price','photo','created'])
+        && valid(request.resource.data.name,100)
+        && request.resource.data.price is int && request.resource.data.price > 0
+        && valid(request.resource.data.photo,400000)
+        && request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')
+        && request.resource.data.created == request.time;
+      allow delete: if admin() || mine(resource.data.seller);
+    }
+    match /saved/{uid}/items/{id} {
+      allow read,delete: if mine(uid);
+      allow create: if mine(uid) && request.resource.data.keys().hasOnly(['created'])
+        && request.resource.data.created == request.time
+        && exists(/databases/$(database)/documents/listings/$(id));
+    }
+    match /enquiries/{id} {
+      allow read: if admin() || mine(resource.data.seller) || mine(resource.data.buyer);
+      allow create: if mine(request.resource.data.buyer)
+        && request.resource.data.keys().hasOnly(['buyer','seller','listing','message','created'])
+        && request.resource.data.seller != request.auth.uid
+        && valid(request.resource.data.message,1000)
+        && request.resource.data.created == request.time
+        && get(/databases/$(database)/documents/listings/$(request.resource.data.listing)).data.seller == request.resource.data.seller;
+      allow delete: if admin() || mine(resource.data.buyer);
+    }
+  }
+}
