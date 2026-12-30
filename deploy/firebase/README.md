@@ -25,3 +25,11 @@ There is no automatic legacy import. Do not redeploy the retired Oracle configur
 Use /admin on buildmates.in for the marketplace, members and all three boards. /2027/admin redirects there. Only the pinned Google owner can change visibility. Hiding a post retains its responses. Public discussion replies follow the visibility of their post. Job referrals and attendee names are visible to their author and the post owner. An event registration uses the member UID as the response ID and updates the public count atomically.
 
 The old SQLite file is no longer read or written. Leave it in place for recovery. The board endpoint limits submissions per member on each server instance. Monitor Firebase quota and rules usage as traffic grows.
+
+### Board actions and registrations
+
+The owner can create posts from /admin, change post details, hide or restore content and delete a post with its responses. Event edits retain the ID, author, visibility and registration count. The admin registration dialog lists the names, registration times and available profile emails. The CSV contains personal information and should be kept private.
+
+An event update replaces the selected attendees' previous message on their registration. Members can see it on the event page when signed in. Email is a separate opt-in action. The Gmail button opens a draft with BCC recipients for the owner to review and send. There is no scheduled or automatic email delivery. Notify attendees before hiding or deleting an event.
+
+The job API writes an opaque noteIds record in the same transaction as each private response. This lets the admin delete a job and its associated responses without reading referral text. Deploy API support for this index before enforcing the corresponding creation rule on older installations.

@@ -333,7 +333,7 @@ export function AdminConsoleView() {
         </div>
       )}
 
-      <BoardModeration section={section} listings={data.listings.length} members={data.users.length} refresh={revision}
+      <BoardModeration people={data.users} section={section} listings={data.listings.length} members={data.users.length} refresh={revision}
         select={value=>{setSection(value);setTab(value==='members'?'users':'listings');setQuery('');setConfirmKey(null)}}/>
       {section==='craft'&&<>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -86,6 +86,16 @@ function render(){
     actions.append(calendar)
    }
    const attending=p.responses.find(r=>r.mine)
+   if(attending){
+     const status=el('div','','response')
+     status.append(el('strong','Your RSVP is confirmed'))
+     if(attending.notice){
+       const notice=el('p',attending.notice)
+       notice.style.whiteSpace='pre-wrap'
+       status.append(notice,el('small','Event update · '+date(attending.sentAt,true)))
+     }
+     card.append(status)
+   }
    actions.append(el('small',p.total+' going'))
    if(p.start>Date.now())actions.append(button(attending?'Cancel RSVP':'RSVP',()=>compose(attending?'withdraw':'respond',p,attending),''))
   }else if(!jobs||!p.mine){
@@ -130,7 +140,7 @@ function compose(action,p,r){
  const create=action==='create',remove=action==='delete'||action==='withdraw',request=action==='request'
  const label=create?$('#create').textContent.replace('＋',''):remove?(action==='delete'?'Delete post':events?'Cancel RSVP':jobs?'Withdraw referral':'Delete reply'):events?'Confirm RSVP':talk?'Post reply':request?'Request referral':'Refer someone'
  $('#heading').textContent=label
- $('#guide').textContent=remove?(action==='delete'?'This permanently removes your post and all responses.':'This removes your response from this post.'):create?'Your name and post will be public. Keep personal contact details out of the post.':events?'The organiser will see your name. Check the event details for any separate registration.':talk?'Your name and reply will be public.':'Only you and the job poster can see this note. Include a way to reach you. Share another person’s details only with their permission.'
+ $('#guide').textContent=remove?(action==='delete'?'This permanently removes your post and all responses.':'This removes your response from this post.'):create?'Your name and post will be public. Keep personal contact details out of the post.':events?'The organiser can see your name. Buildmates admins can see your name and account email for event updates. Check the event details for any separate registration.':talk?'Your name and reply will be public.':'Only you and the job poster can see this note. Include a way to reach you. Share another person’s details only with their permission.'
  $('#error').textContent='';form.replaceChildren()
  if(create){
   field('title',events?'Event name':jobs?'Job title':'Discussion title')

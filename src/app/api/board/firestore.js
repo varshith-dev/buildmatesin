@@ -38,8 +38,8 @@ export function create(path,data){
   return {update:{name:root+'/boardPosts/'+path,fields:fields(data)},currentDocument:{exists:false},
     updateTransforms:[{fieldPath:'created',setToServerValue:'REQUEST_TIME'}]}
 }
-export function remove(path){
-  return {delete:root+'/boardPosts/'+path,currentDocument:{exists:true}}
+export function remove(path,required=true){
+  return {delete:root+'/boardPosts/'+path,...(required?{currentDocument:{exists:true}}:{})}
 }
 export function attendance(id,delta){
   return {transform:{document:root+'/boardPosts/'+id,fieldTransforms:[{fieldPath:'total',increment:field(delta)}]}}

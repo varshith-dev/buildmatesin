@@ -52,7 +52,9 @@ async function run(req,write){
           const all=board==='discussions'||me===post.owner
           const replies=all||me?await db.replies(post.id,all?null:me):[]
           return {...visible(post,me),link:validURL(post.link)?post.link:'',
-            responses:replies.sort((a,b)=>a.created-b.created).map(r=>visible(r,me))}
+            responses:replies.sort((a,b)=>a.created-b.created).map(({notice,sentAt,...r})=>({
+              ...visible(r,me),...(r.owner===me&&notice?{notice,sentAt}:{})
+            }))}
         })))
       }
       return json({posts:results,member:user?.name||'',accountError})
@@ -75,9 +77,12 @@ async function run(req,write){
       if(action==='delete'){
         if(post.owner!==me)return fail('Only the author may delete a post.',403)
         const replies=await db.replies(id)
-        await db.commit([...replies.map(r=>remove(id+'/responses/'+r.id)),remove(id)])
+        const writes=replies.map(r=>remove(id+'/responses/'+r.id))
+        if(board==='jobs')writes.push(...replies.map(r=>remove(id+'/noteIds/'+r.id,false)))
+        await db.commit([...writes,remove(id)])
       }else{
         const writes=[remove(parent+'/responses/'+id)]
+        if(board==='jobs')writes.push(remove(parent+'/noteIds/'+id,false))
         if(board==='events')writes.push(attendance(parent,-1))
         await db.commit(writes)
       }
@@ -94,6 +99,7 @@ async function run(req,write){
       if(event&&post.start<=Date.now())return fail('This event has started.')
       const responseId=event?me:randomUUID()
       const writes=[create(parent+'/responses/'+responseId,{...author,body:event?'':body})]
+      if(board==='jobs')writes.push(create(parent+'/noteIds/'+responseId,{}))
       if(event)writes.push(attendance(parent,1))
       await db.commit(writes)
       return json({id:responseId},201)

@@ -21,9 +21,12 @@ service cloud.firestore {
     return d.keys().hasOnly(['board','owner','name','body','title','tag','place','company','link','start','minutes','total','created','hidden'])
       && id.matches(request.auth.uid+'_[a-f0-9-]{36}') && d.board in ['events','discussions','jobs']
       && mine(d.owner) && d.name==profile().name && d.created==request.time
-      && text(d.body,2400) && text(d.title,120) && text(d.tag,60) && d.hidden==false && d.total==0
+      && d.hidden==false && d.total==0 && validDetails(d);
+  }
+  function validDetails(d) {
+    return text(d.body,2400) && text(d.title,120) && text(d.tag,60)
       && d.start is int && d.minutes is int && d.minutes>=1 && d.minutes<=10080
-      && (d.board!='events'||d.start>request.time.toMillis())
+      && (d.board!='events'||d.start>request.time.toMillis()|| (resource!=null && d.start==resource.data.start))
       && d.place is string && d.place.size()<=100 && (d.board=='discussions'||d.place.size()>0)
       && d.company is string && d.company.size()<=100 && (d.board!='jobs'||d.company.size()>0)
       && (d.link=='' || (text(d.link,500) && d.link.matches('https://[^ ]+')));
@@ -39,9 +42,21 @@ service cloud.firestore {
     allow read: if resource.data.hidden==false || admin() || mine(resource.data.owner);
     allow create: if active() && isPost(request.resource.data,id);
     allow update: if (admin() && request.resource.data.hidden is bool &&
-      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']))
+      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']) ||
+       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','body','tag','place','company','link','start','minutes'])
+       && validDetails(request.resource.data))))
       || (active() && attendance(id,request.resource.data));
-    allow delete: if mine(resource.data.owner);
+    allow delete: if mine(resource.data.owner) || admin();
+    // Opaque IDs let the administrator delete a job and its responses without reading private notes.
+    match /noteIds/{rid} {
+      allow read: if admin() || mine(post(id).owner);
+      allow create: if active() && post(id).board=='jobs' && request.resource.data.keys().hasOnly(['created'])
+        && request.resource.data.created==request.time
+        && mine(getAfter(/databases/$(database)/documents/boardPosts/$(id)/responses/$(rid)).data.owner);
+      allow delete: if ((admin() || mine(post(id).owner)) && !existsAfter(/databases/$(database)/documents/boardPosts/$(id)))
+        || (!existsAfter(/databases/$(database)/documents/boardPosts/$(id)/responses/$(rid))
+        && mine(get(/databases/$(database)/documents/boardPosts/$(id)/responses/$(rid)).data.owner));
+    }
     match /responses/{rid} {
       function publicReply() { return post(id).board=='discussions' && post(id).hidden==false; }
       function response(d) {
@@ -53,9 +68,13 @@ service cloud.firestore {
               && afterPost(id).total==post(id).total+1)
             : text(d.body,2400));
       }
-      allow read: if publicReply() || (active() && (mine(post(id).owner)||mine(resource.data.owner)));
-      allow create: if active() && response(request.resource.data);
-      allow delete: if (mine(post(id).owner) && !existsAfter(/databases/$(database)/documents/boardPosts/$(id)))
+      allow read: if (admin() && post(id).board!='jobs') || publicReply() || (active() && (mine(post(id).owner)||mine(resource.data.owner)));
+      allow create: if active() && response(request.resource.data)
+        && (post(id).board!='jobs'||existsAfter(/databases/$(database)/documents/boardPosts/$(id)/noteIds/$(rid)));
+      allow update: if admin() && post(id).board=='events'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notice','sentAt'])
+        && text(request.resource.data.notice,1200) && request.resource.data.sentAt==request.time;
+      allow delete: if ((admin() || mine(post(id).owner)) && !existsAfter(/databases/$(database)/documents/boardPosts/$(id)))
         || (mine(resource.data.owner) && (post(id).board!='events'||afterPost(id).total==post(id).total-1));
     }
   }
