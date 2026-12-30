@@ -1,29 +1,9 @@
-import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { database } from '../community-db'
 import { randomUUID } from 'node:crypto'
 
 const boards = ['jobs','events','discussions']
 const json = (data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Vary':'Authorization'}})
 const fail=(message,status=400)=>json({error:message},status)
-function database(){
-  const root = process.cwd().split('/domains/buildmates.in/')[0]
-  const dir = process.env.BUILDMATES_BOARD_DIR || (root!==process.cwd()?join(root,'domains/buildmates.in/.community-data'):join(process.env.HOME || process.cwd(),'domains/buildmates.in/.community-data'))
-  mkdirSync(dir,{recursive:true,mode:0o700})
-  const db=new DatabaseSync(join(dir,'boards.sqlite'))
-  db.exec(`PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;
-    CREATE TABLE IF NOT EXISTS posts(
-    id TEXT PRIMARY KEY, board TEXT NOT NULL, owner TEXT NOT NULL, name TEXT NOT NULL,
-    title TEXT, body TEXT, tag TEXT, place TEXT, company TEXT, link TEXT, start INTEGER, created INTEGER);
-    CREATE INDEX IF NOT EXISTS idx_posts ON posts(board,created);
-    CREATE TABLE IF NOT EXISTS responses(
-    id TEXT PRIMARY KEY,parent TEXT REFERENCES posts(id) ON DELETE CASCADE,
-    owner TEXT NOT NULL,name TEXT NOT NULL,body TEXT,created INTEGER,kind TEXT);
-    CREATE UNIQUE INDEX IF NOT EXISTS attend ON responses(parent,owner) WHERE kind='events';
-    CREATE INDEX IF NOT EXISTS thread ON responses(parent,created);`)
-  db.exec("CREATE TABLE IF NOT EXISTS durations(parent TEXT PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, minutes INTEGER NOT NULL)")
-  return db
-}
 async function member(req){
   const authorization=req.headers.get('authorization')
   if(!authorization?.startsWith('Bearer '))return null
@@ -48,7 +28,7 @@ async function run(req,write){
     if(write&&!me)return fail('Sign in to Craft and try again.',401)
     db=database()
     if(!write){
-      const posts=db.prepare(`SELECT id,name,title,body,tag,place,company,link,start,created,(SELECT minutes FROM durations WHERE parent=posts.id) AS minutes,owner=? AS mine FROM posts WHERE board=? ORDER BY created DESC LIMIT 300`).all(me,board)
+      const posts=db.prepare(`SELECT id,name,title,body,tag,place,company,link,start,created,(SELECT minutes FROM durations WHERE parent=posts.id) AS minutes,owner=? AS mine FROM posts WHERE board=? AND id NOT IN (SELECT id FROM hidden_posts) ORDER BY created DESC LIMIT 300`).all(me,board)
       const responses=db.prepare(`SELECT id,name,body,created,owner=? AS mine FROM responses WHERE parent=? AND (kind='discussions' OR owner=? OR ?=1) ORDER BY created`)
       const count=db.prepare("SELECT count(*) AS total FROM responses WHERE parent=?")
       for(const p of posts){
@@ -75,7 +55,7 @@ async function run(req,write){
     const recent=db.prepare('SELECT (SELECT count(*) FROM posts WHERE owner=? AND created>?) + (SELECT count(*) FROM responses WHERE owner=? AND created>?) AS n').get(me,now-60000,me,now-60000)
     if(recent.n>=8)return fail('Please wait a minute before posting again.',429)
     if(action==='respond'){
-      const post=db.prepare('SELECT owner,start FROM posts WHERE id=? AND board=?').get(parent,board)
+      const post=db.prepare('SELECT owner,start FROM posts WHERE id=? AND board=? AND id NOT IN (SELECT id FROM hidden_posts)').get(parent,board)
       if(!post)return fail('Post no longer available.',404)
       if(board==='jobs'&&post.owner===me)return fail('You posted this job.')
       if(board==='events'&&post.start<=now)return fail('This event has started.')
