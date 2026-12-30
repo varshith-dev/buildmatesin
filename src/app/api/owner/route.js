@@ -1,8 +1,8 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { createHash } from 'node:crypto'
-import { database } from '../community-db'
+import { firestore,visibility } from '../board/firestore.js'
 
-const project = 'buildmates-hyderabad'
+import {project} from '../community-db.js'
 const keys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'))
 const owner = '732af5f117c4a44f0119219c3e1a2f10c988432c6bf4914bf9f1820ec5d8f0e4'
 const reply = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Vary':'Authorization'}})
@@ -28,23 +28,18 @@ export async function GET(req) {
     return reply({projectId,apiKey,appId,authDomain})
   }
   if (!await authorized(req)) return reply({error:'Owner sign-in required'},403)
-  const db = database()
   try {
-    const posts=db.prepare(`SELECT id,board,title,name,body,created,
-      id IN (SELECT id FROM hidden_posts) AS hidden FROM posts ORDER BY created DESC`).all()
-    return reply({posts})
-  } finally { db.close() }
+    const posts=await firestore(req.headers.get('authorization')).overview()
+    return reply({posts:posts.sort((a,b)=>b.created-a.created)})
+  } catch {return reply({error:'Could not load board posts.'},503)}
 }
-
 export async function POST(req) {
   if (!await authorized(req)) return reply({},403)
   if (req.headers.get('content-type') !== 'application/json') return reply({},415)
   const data = await req.json().catch(()=>null)
-  if (typeof data?.id !== 'string' || typeof data.hidden !== 'boolean') return reply({},400)
-  const db = database()
+  if (typeof data?.id!=='string'||!/^[a-zA-Z0-9_-]{1,180}$/.test(data.id)||typeof data.hidden!=='boolean')return reply({},400)
   try {
-    if (data.hidden) db.prepare('INSERT OR IGNORE INTO hidden_posts SELECT id FROM posts WHERE id=?').run(data.id)
-    else db.prepare('DELETE FROM hidden_posts WHERE id=?').run(data.id)
+    await firestore(req.headers.get('authorization')).commit([visibility(data.id,data.hidden)])
     return reply({ok:true})
-  } finally { db.close() }
+  } catch {return reply({error:'Could not update visibility.'},503)}
 }

@@ -20,7 +20,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(target, 307);
   }
 
-  if (["/admin", "/jobs", "/discussions", "/events"].includes(request.nextUrl.pathname)) {
+  if (["/jobs", "/discussions", "/events"].includes(request.nextUrl.pathname)) {
     const page = request.nextUrl.clone();
     page.pathname = "/community" + page.pathname + ".html";
     return NextResponse.rewrite(page);

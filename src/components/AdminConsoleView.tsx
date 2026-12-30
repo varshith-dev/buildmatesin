@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { formatInr } from "@/lib/craftData";
 import { ArrowRightIcon } from "./Icons";
 
+import {BoardModeration,type Section} from "./BoardModeration"
 import {firebase} from "@/lib/firebase"
 import {account,overview,remove} from "@/lib/market.mjs"
 import {onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signOut} from "firebase/auth"
@@ -85,6 +86,8 @@ export function AdminConsoleView() {
   const [loading, setLoading] = useState(false);
   const [actionError, setActionError] = useState("");
 
+  const [section,setSection]=useState<Section>("craft")
+  const [revision,bump]=useState(0)
   const [tab, setTab] = useState<AdminTab>("listings");
   const [query, setQuery] = useState("");
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
@@ -101,6 +104,7 @@ export function AdminConsoleView() {
       if(auth.currentUser?.uid!==uid)return
       await account(db,auth.currentUser)
       setData(result as unknown as AdminOverviewPayload)
+      bump(v=>v+1)
       setToken(uid)
       setAuthError("")
     } catch {
@@ -256,8 +260,7 @@ export function AdminConsoleView() {
             Admin Sign In
           </h1>
           <p className="mt-2 text-sm text-[#455A4F]">
-            Monitor marketplace analytics, moderate listings &amp; users, and
-            export records.
+            Manage Craft, events, job posts, discussions and members with the owner Google account.
           </p>
 
           <form onSubmit={googleSignIn} className="mt-6 space-y-4">
@@ -289,10 +292,10 @@ export function AdminConsoleView() {
       <div className="flex flex-col gap-4 border-b border-[#DDE6E0] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#0F7B4F]">
-            BUILDMATES /2027/admin
+            Buildmates · Hyderabad
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#102018] sm:text-3xl">
-            Platform Monitor &amp; Moderation
+            Admin dashboard
           </h1>
         </div>
 
@@ -330,7 +333,9 @@ export function AdminConsoleView() {
         </div>
       )}
 
-      {/* KPI Cards */}
+      <BoardModeration section={section} listings={data.listings.length} members={data.users.length} refresh={revision}
+        select={value=>{setSection(value);setTab(value==='members'?'users':'listings');setQuery('');setConfirmKey(null)}}/>
+      {section==='craft'&&<>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="border border-[#DDE6E0] bg-white p-4">
           <p className="text-xs font-medium text-[#455A4F]">Builders</p>
@@ -444,8 +449,10 @@ export function AdminConsoleView() {
         </div>
       </div>
 
-      {/* Tabs + Search */}
+      </>}
+      {(section==='craft'||section==='members')&&<>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {section==='members'?<h2 className="text-xl font-semibold">Members</h2>:
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -460,17 +467,6 @@ export function AdminConsoleView() {
           </button>
           <button
             type="button"
-            onClick={() => setTab("users")}
-            className={`h-9 rounded-full px-4 text-xs font-semibold cursor-pointer ${
-              tab === "users"
-                ? "bg-[#102018] text-white"
-                : "border border-[#DDE6E0] bg-white text-[#455A4F]"
-            }`}
-          >
-            Users ({data.users.length})
-          </button>
-          <button
-            type="button"
             onClick={() => setTab("inquiries")}
             className={`h-9 rounded-full px-4 text-xs font-semibold cursor-pointer ${
               tab === "inquiries"
@@ -480,7 +476,7 @@ export function AdminConsoleView() {
           >
             Inquiries ({data.inquiries.length})
           </button>
-        </div>
+        </div>}
 
         <input
           type="search"
@@ -677,6 +673,7 @@ export function AdminConsoleView() {
           </div>
         )}
       </div>
+      </>}
     </section>
   );
 }
