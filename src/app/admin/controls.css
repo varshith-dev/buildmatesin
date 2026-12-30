@@ -1,0 +1,44 @@
+/* The shared stylesheet is precompiled. Keep admin controls independent of its utility set. */
+.bm-admin button,.bm-admin a { -webkit-tap-highlight-color:transparent }
+.bm-admin button:not(:disabled){cursor:pointer}
+.bm-admin button:disabled{opacity:.53;cursor:wait}
+.bm-admin button:focus-visible,.bm-admin a:focus-visible,.bm-admin input:focus-visible,.bm-admin select:focus-visible,.bm-admin textarea:focus-visible{outline:3px solid #159264;outline-offset:3px}
+.bm-admin nav[aria-label="Admin sections"]{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}
+.bm-admin nav[aria-label="Admin sections"] button{border:1px solid #cfdcd5;border-radius:32px;padding:9px 17px;color:#284038;background:#fff}
+.bm-admin nav[aria-label="Admin sections"] button[aria-pressed=true]{background:#102018;color:white;border-color:#102018}
+.bm-admin .bm-secondary,.bm-admin .bm-primary,.bm-admin .bm-danger{
+ display:inline-flex;align-items:center;justify-content:center;border-radius:32px;border:1px solid #cddbd2;
+ font-size:14px;line-height:1.3;font-weight:600;padding:10px 16px;background:#fff;color:#173328;min-height:41px
+}
+.bm-admin .bm-secondary:hover{background:#eff7f2}
+.bm-admin .bm-primary{background:#0a6746;border-color:#0a6746;color:#fff}
+.bm-admin .bm-primary:hover{background:#075337}
+.bm-admin .bm-danger{background:#ac2824;border-color:#ac2824;color:#fff}
+.bm-admin .bm-remove{color:#a62622}
+.bm-admin .bm-post{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+.bm-admin .bm-post>div:first-child{min-width:0;overflow-wrap:anywhere}
+.bm-admin .bm-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:290px;flex-shrink:0}
+.bm-admin .bm-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,640px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:18px;background:white;padding:26px;color:#102018;box-shadow:0 18px 60px #0d261c33;overflow-wrap:anywhere}
+.bm-admin .bm-dialog::backdrop{background:rgba(8,30,22,.57)}
+.bm-admin .bm-dialog h2{font-size:22px;font-weight:650;letter-spacing:-.02em}
+.bm-admin .bm-dialog form{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.bm-admin .bm-field{display:block;margin-top:6px;width:100%;min-width:0;max-width:100%;border:1px solid #bfcec6;border-radius:9px;background:#fff;padding:10px 12px;line-height:1.45;font-size:15px;font-weight:400;color:#102018;appearance:auto}
+.bm-admin .bm-dialog textarea{resize:vertical}
+.bm-admin .bm-when{display:grid;gap:12px;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.bm-admin .bm-when label{min-width:0}
+.bm-admin .bm-registrants{max-height:208px;overflow:auto;border:1px solid #dae5dd;border-radius:10px;overflow-wrap:anywhere}
+.bm-admin .bm-dialog input[type=checkbox]{width:17px;height:17px;flex-shrink:0;accent-color:#096845}
+.bm-admin .bm-dialog label{font-size:14px;line-height:1.45}
+.bm-admin .bm-dialog label:has(>textarea),.bm-admin .bm-dialog label:has(>select){display:block;margin-top:12px}
+.bm-admin .bm-dialog [role=status]{color:#096845;font-size:14px;margin:10px 0}
+.bm-admin .bm-dialog [role=alert]{color:#a62622}
+.bm-admin .bm-dialog .bm-help{margin:14px 0;color:#415d4f;font-size:13px;line-height:1.5}
+.bm-admin .bm-dialog .bm-review{padding:14px;margin-top:12px;border-radius:10px;background:#edf6ef}
+@media(max-width:680px){
+ .bm-admin .bm-post{flex-direction:column}
+ .bm-admin .bm-actions{justify-content:flex-start;max-width:100%}
+ .bm-admin .bm-dialog{padding:18px;width:94vw}
+ .bm-admin .bm-when{grid-template-columns:minmax(0,1fr)}
+ .bm-admin .bm-field{font-size:16px}
+ .bm-admin .bm-dialog h2{font-size:19px}
+}

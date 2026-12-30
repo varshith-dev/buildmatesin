@@ -73,7 +73,7 @@ export function BoardModeration({section,select,refresh,members,listings,people}
    </div>
    {!shown.length&&<p className="border-t border-[#DDE6E0] py-10 text-center text-sm text-[#455A4F]">{!posts?'Loading posts…':items.length?'No matching posts.':'No posts yet.'}</p>}
    {shown.map(p=><article key={p.id} className="border-t border-[#DDE6E0] py-5">
-    <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+    <div className="bm-post">
      <div className="min-w-0 wrap-anywhere"><p className="text-xs text-[#455A4F]">{p.tag} · {p.name} · {date(p.created)} IST</p>
       <h3 className="my-2 font-semibold">{p.hidden?'Hidden · ':''}{p.title}</h3>
       {board==='events'&&<p className="text-sm text-[#0F714F]">{date(p.start)} IST · {p.minutes} min · {p.place} · {p.total} going</p>}
@@ -81,11 +81,11 @@ export function BoardModeration({section,select,refresh,members,listings,people}
       <p className="my-2 whitespace-pre-wrap text-sm">{p.body}</p>
       {!p.hidden&&<a href={'/'+board+'#'+p.id} className="text-sm underline">View post</a>}
      </div>
-     <div className="flex shrink-0 flex-wrap gap-2 sm:max-w-64 sm:justify-end">
+     <div className="bm-actions">
      {board==='events'&&<button className={primary} onClick={()=>open({kind:'registrations',post:p})}>Registrations ({p.total})</button>}
      <button className={secondary} onClick={()=>open({kind:'edit',post:p})}>Edit</button>
-     <button disabled={!!busy} onClick={()=>void moderate(p)} className="cursor-pointer rounded-full border border-[#DDE6E0] px-4 py-2 text-sm font-semibold">{busy===p.id?'Saving…':p.hidden?'Restore':'Hide'}</button>
-     <button className={secondary+' text-red-800'} onClick={()=>open({kind:'delete',post:p})}>Delete</button>
+     <button disabled={!!busy} onClick={()=>void moderate(p)} className={secondary}>{busy===p.id?'Saving…':p.hidden?'Restore':'Hide'}</button>
+     <button className={secondary+' bm-remove'} onClick={()=>open({kind:'delete',post:p})}>Delete</button>
      </div>
     </div>
    </article>)}

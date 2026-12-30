@@ -14,9 +14,9 @@ const categories={
  discussions:['Hardware','Software','Physical AI','Design','Manufacturing','Careers','Looking for teammates','General']
 }
 export const date=(t:number)=>new Date(t).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})
-export const secondary='cursor-pointer rounded-full border border-[#DDE6E0] bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50'
-export const primary='cursor-pointer rounded-full bg-[#0F714F] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50'
-const field='mt-1 block w-full min-w-0 rounded-lg border border-[#cad7cf] bg-white px-3 py-2 font-normal focus:outline-[#0F714F]'
+export const secondary='bm-secondary'
+export const primary='bm-primary'
+const field='bm-field'
 const local=(t:number)=>new Date(t+19800000).toISOString().slice(0,16)
 const path=(p:Post)=>'boardPosts/'+p.id
 
@@ -28,7 +28,7 @@ function Panel({title,close,busy,children}:{title:string,close:()=>void,busy:boo
   return ()=>dialog.close()
  },[])
  return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();if(!busy)close()}}
-   className="fixed inset-0 m-auto max-h-[90dvh] w-[min(94vw,640px)] overflow-auto rounded-2xl bg-white p-5 text-[#102018] shadow-xl backdrop:bg-[#102018]/50 sm:p-7">
+   className="bm-dialog fixed inset-0 m-auto max-h-[90dvh] w-[min(94vw,640px)] overflow-auto rounded-2xl bg-white p-5 text-[#102018] shadow-xl backdrop:bg-[#102018]/50 sm:p-7">
   <div className="mb-5 flex items-center justify-between gap-4">
    <h2 className="text-xl font-semibold">{title}</h2>
    <button className={secondary} disabled={busy} onClick={close}>Close</button>
@@ -75,7 +75,7 @@ export function PostEditor({board,post,close,done}:{board:Board,post?:Post}&Acti
    <label>{events?'Format':jobs?'Job type':'Topic'}<select name="tag" className={field} defaultValue={post?.tag}>
     {Array.from(new Set([...categories[board],...(post?[post.tag]:[])])).map(tag=><option key={tag}>{tag}</option>)}
    </select></label>
-   {events&&<div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+   {events&&<div className="bm-when grid gap-3 sm:grid-cols-[2fr_1fr]">
     <label className="min-w-0">Start (IST)<input className={field} name="start" type="datetime-local" required defaultValue={post?local(post.start):''}/></label>
     <label>Duration (minutes)<input className={field} name="minutes" type="number" min={1} max={10080} required defaultValue={post?.minutes??60}/></label>
    </div>}
@@ -113,7 +113,7 @@ export function DeletePost({post,close,done}:{post:Post}&Actions){
   <p className="my-4 text-sm">This permanently deletes the post and all {post.board==='events'?'registrations and updates':post.board==='jobs'?'private referrals':'replies'}. Choose Hide instead to keep them.{post.board==='events'?' Notify attendees before deleting.':''}</p>
   {error&&<p role="alert">{error}</p>}
   <div className="flex justify-end gap-2"><button disabled={busy} className={secondary} onClick={close}>Cancel</button>
-  <button disabled={busy} className="cursor-pointer rounded-full bg-red-800 px-5 py-2 text-sm font-semibold text-white" onClick={remove}>{busy?'Deleting…':'Delete permanently'}</button></div>
+  <button disabled={busy} className="bm-danger" onClick={remove}>{busy?'Deleting…':'Delete permanently'}</button></div>
  </Panel>
 }
 
@@ -142,6 +142,7 @@ function exportList(rows:Registrant[]){
  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 export function Registrations({post,people,close}:{post:Post,people:Member[],close:()=>void}){
+ const [review,setReview]=useState(false)
  const [rows,setRows]=useState<Registrant[]>([]),[selected,select]=useState<string[]>([])
  const [kind,setKind]=useState(templates[0]),[message,setMessage]=useState(template(post,templates[0]))
  const [busy,setBusy]=useState(false),[status,setStatus]=useState('Loading registrations…')
@@ -175,7 +176,8 @@ export function Registrations({post,people,close}:{post:Post,people:Member[],clo
  const canEmail=chosen.length>0&&chosen.length===recipients.length
  async function send(){
    if(!chosen.length||!message.trim()||busy)return
-   if(!window.confirm('Send this event update to '+chosen.length+' registered member(s)? It replaces their previous update on the event page.'))return
+   if(!review)return
+   setReview(false)
    setBusy(true)
    try{
      const {db}=await firebase()
@@ -196,18 +198,26 @@ export function Registrations({post,people,close}:{post:Post,people:Member[],clo
  return <Panel title="Event registrations" busy={busy} close={close}>
   <h3 className="font-semibold wrap-anywhere">{post.title}</h3>
   <p className="mt-1 text-sm text-[#455A4F]">{date(post.start)} IST · {rows.length} registered</p>
-  <div className="my-4 flex flex-wrap gap-2">
+  {!review&&<div className="my-4 flex flex-wrap gap-2">
    <button className={secondary} disabled={busy} onClick={()=>{setStatus('Loading…');reload(v=>v+1)}}>Refresh list</button>
    <button className={secondary} disabled={!rows.length} onClick={()=>exportList(rows)}>Download CSV</button>
    {!post.hidden&&<button className={secondary} onClick={async()=>{
     try{await navigator.clipboard.writeText(url);setStatus('RSVP link copied.')}catch{window.prompt('Copy RSVP link',url)}
    }}>Copy RSVP link</button>}
-  </div>
+  </div>}
   <p role="status" className="mb-2 text-sm font-medium text-[#0F714F]">{status}</p>
-  {rows.length>0&&<>
+  {review&&<div className="bm-review">
+   <strong>Send to {chosen.length} {chosen.length===1?'registrant':'registrants'}?</strong>
+   <p className="bm-help">{chosen.map(row=>row.name).join(', ')}</p>
+   <p style={{whiteSpace:'pre-wrap'}}>{message.trim()}</p>
+   <p className="bm-help">This replaces the selected registrants’ last update on the event page. No email will be sent.</p>
+   <div className="flex flex-wrap gap-2"><button className={secondary} onClick={()=>setReview(false)}>Back</button>
+   <button className={primary} onClick={send}>Confirm and send</button></div>
+  </div>}
+  {!review&&rows.length>0&&<>
    <input aria-label="Find a registrant" type="search" className={field} placeholder="Find by name or email" value={filter} onChange={e=>setFilter(e.target.value)}/>
    <label className="my-3 flex items-center gap-2 text-sm font-medium"><input disabled={busy} type="checkbox" checked={all} onChange={()=>select(all?selected.filter(id=>!shown.some(r=>r.id===id)):Array.from(new Set([...selected,...shown.map(r=>r.id)])))}/> Select visible · {chosen.length} selected</label>
-   <div className="max-h-52 overflow-auto rounded-lg border border-[#DDE6E0]">
+   <div className="bm-registrants max-h-52 overflow-auto rounded-lg border border-[#DDE6E0]">
     {shown.map(r=><label key={r.id} className="flex cursor-pointer items-center gap-3 border-b border-[#DDE6E0] p-3 text-sm last:border-b-0">
      <input type="checkbox" disabled={busy} checked={selected.includes(r.id)} onChange={()=>select(selected.includes(r.id)?selected.filter(id=>id!==r.id):[...selected,r.id])}/>
      <span className="min-w-0 wrap-anywhere"><strong>{r.name}</strong> · {r.email||'Email unavailable'}<br/>
@@ -218,9 +228,9 @@ export function Registrations({post,people,close}:{post:Post,people:Member[],clo
      {templates.map(t=><option key={t}>{t}</option>)}
    </select></label>
    <label className="mt-3 block text-sm font-medium">Message<textarea rows={5} className={field} maxLength={1200} value={message} onChange={e=>setMessage(e.target.value)}/></label>
-   <p className="my-3 text-xs text-[#455A4F]">{post.hidden?'Restore the event to post updates on its page.':'Selected members see the latest update on the event page. Keep private information out of event updates.'} Gmail opens a draft with recipients in BCC. Review and send it there.</p>
+   <p className="bm-help my-3 text-xs text-[#455A4F]">{post.hidden?'Restore the event to post updates on its page.':'Selected members see the latest update on the event page. Keep private information out of event updates.'} Gmail opens a draft with recipients in BCC. Review and send it there.</p>
    <div className="flex flex-wrap gap-2">
-    <button disabled={post.hidden||!chosen.length||!message.trim()||busy} className={primary} onClick={send}>{busy?'Sending…':'Send on Buildmates'}</button>
+    <button disabled={post.hidden||!chosen.length||!message.trim()||busy} className={primary} onClick={()=>setReview(true)}>{busy?'Sending…':'Send on Buildmates'}</button>
     <button disabled={!canEmail||!message.trim()||busy} className={secondary} onClick={email}>Compose in Gmail ↗</button>
    </div>
   </>}
