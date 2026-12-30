@@ -1,18 +1,20 @@
-# Craft on Firebase
+# Live Craft
 
-Private staging project for Buildmates Hyderabad. This deployment is independent of the Next.js site and Go API. The default Firestore database uses Standard edition in asia-south1. Firebase Hosting supplies the web app config. The console must have Google authentication enabled.
+Buildmates.in serves the Next.js frontend. Firebase Authentication handles Google and email/password sign-in. Firestore Standard in Mumbai holds products, contact details, profiles, invitation codes, saved items, enquiries and moderation status. The existing community board database remains on Hostinger and checks membership against Firebase. The old Go server and Oracle deployment files are historical and are not required.
 
 ## Deploy
 
-From this directory, authenticate the Firebase CLI as the project owner. Set CRAFT_OWNER to the verified Google account email in your shell, then run
+Use project buildmates-hyderabad. Enable Google and email/password authentication and authorise buildmates.in. Firebase Hosting serves the web app initialization JSON and forwards visitors to /2027/admin. Keep Hosting active.
+
+From this directory set CRAFT_OWNER_UID to the existing verified Google owner's Firebase UID, then run
 
 ```sh
 node configure.mjs
 npx firebase-tools deploy --project buildmates-hyderabad --only firestore:rules,hosting
 ```
 
-Keep active.rules out of Git. The dashboard reads up to 30 recent listings and enquiries per section. Only the verified Google owner can use it. Password authentication stays disabled. Staging uses small JPEG data URLs for testing. Do not import original media as inline images.
+The /admin community owner check separately pins the SHA-256 digest of the same UID in src/app/api/owner/route.js. Keep owner settings synchronized. Never commit active.rules or private credentials.
 
-## Migration boundary
+Deploy the repository's Next.js app with Node 22 and npm run build. Test a buyer and seller, contact visibility, saved items, inbox, invitations, board login and both admin pages. Listings use a JPEG compressed to at most 400,000 data URL characters. Monitor Firestore usage as the catalogue grows. Removing a listing deletes the image and contact document. Historical messages remain in the inbox and stale favourites are filtered. Blocking prevents new marketplace activity and board posts. Firebase Authentication account management is available separately in the Google console.
 
-Keep production DNS, the Go API, PostgreSQL, and media intact. Obtain a consistent PostgreSQL dump and matching upload archive. Restore to isolated storage and reconcile IDs, sign-in identities, media hashes, favourites, enquiries and invitations. Verify the existing admin identity independently before mapping it. This preview does not migrate accounts, implement the full Go API or provide a production cutover. Do not point the live client here.
+There is no automatic legacy import. Do not redeploy the retired Oracle configuration or replace the database during rollback.

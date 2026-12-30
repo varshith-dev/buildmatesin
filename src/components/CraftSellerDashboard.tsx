@@ -10,14 +10,14 @@ import { ArrowRightIcon } from "./Icons";
 
 export function CraftSellerDashboard() {
   const router = useRouter();
-  const { user, listings, savedIds, inquiries, logout, removeListing } =
+  const { loading,user, listings, savedIds, inquiries, logout, removeListing } =
     useCraftStore();
 
   useEffect(() => {
-    if (!user) {
+    if (!user && !loading) {
       router.replace("/craft/login?next=/craft/dashboard");
     }
-  }, [user, router]);
+  }, [user, router, loading]);
 
   if (!user) {
     return (

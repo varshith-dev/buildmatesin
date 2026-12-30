@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import { formatInr } from "@/lib/craftData";
 import { useCraftStore } from "@/lib/useCraftStore";
 import { CraftLoginCard } from "./CraftLoginCard";
@@ -12,7 +12,6 @@ export function CraftAccountView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next");
-  const gtoken = searchParams.get("gtoken");
   const gerror = searchParams.get("gerror") ?? "";
   const board = ["/craft/jobs", "/craft/events", "/craft/discussions"].includes(nextPath || "") ? nextPath?.slice(6) : null;
   const safeNext =
@@ -25,21 +24,9 @@ export function CraftAccountView() {
     savedIds,
     logout,
     removeListing,
-    completeOAuthLogin,
+    loading,
   } = useCraftStore();
-  const handledTokenRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!gtoken || handledTokenRef.current === gtoken) return;
-    handledTokenRef.current = gtoken;
-    void completeOAuthLogin(gtoken).then((res) => {
-      if (res.ok) {
-        if (board) window.location.assign(board);
-        else router.replace(safeNext || "/craft");
-      }
-    });
-  }, [board, gtoken, completeOAuthLogin, router, safeNext]);
-
+  if(loading)return <p className="p-12 text-center">Loading Craft…</p>
   if (!user) {
     return (
       <section className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8 sm:py-16">

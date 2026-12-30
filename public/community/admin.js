@@ -3,7 +3,7 @@ import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChange
 const element = id => document.getElementById(id)
 const status = element('status')
 const main = document.querySelector('main')
-const app = initializeApp(await (await fetch('/api/owner?config')).json())
+const app = initializeApp(await (await fetch('/api/owner?config')).json(),'community-owner')
 const auth = getAuth(app)
 await setPersistence(auth, inMemoryPersistence)
 const feed = element('feed')

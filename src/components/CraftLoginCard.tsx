@@ -21,7 +21,7 @@ export function CraftLoginCard({
   initialError = "",
   onSuccess,
 }: CraftLoginCardProps) {
-  const { login, usingBackend, getGoogleAuthUrl } = useCraftStore();
+  const { login, usingBackend } = useCraftStore();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState("");
@@ -111,13 +111,13 @@ export function CraftLoginCard({
 
       <button
         type="button"
-        onClick={() => {
-          const url = getGoogleAuthUrl(nextPath);
-          if (!url) {
-            setError("Google Sign-In requires the backend API URL.");
-            return;
-          }
-          window.location.href = url;
+        disabled={submitting}
+        onClick={async () => {
+          setSubmitting(true)
+          const result=await login({mode:'google'})
+          setSubmitting(false)
+          if(result.ok) onSuccess?.()
+          else setError(result.error||'Please retry.')
         }}
         className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[#DDE6E0] bg-white px-5 text-sm font-semibold text-[#102018] cursor-pointer"
       >

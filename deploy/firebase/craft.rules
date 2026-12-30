@@ -1,41 +1,85 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    function admin() {
-      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'
-        && request.auth.token.email_verified == true && request.auth.token.email == 'OWNER_EMAIL';
-    }
-    function member() {
-      return admin() || (request.auth != null && request.auth.uid in []);
-    }
-    function mine(uid) { return member() && request.auth.uid == uid; }
-    function valid(s,n) { return s is string && s.size()>0 && s.size()<=n; }
-    match /listings/{id} {
-      allow read: if member();
-      allow create: if mine(request.resource.data.seller)
-        && request.resource.data.keys().hasOnly(['seller','name','price','photo','created'])
-        && valid(request.resource.data.name,100)
-        && request.resource.data.price is int && request.resource.data.price > 0
-        && valid(request.resource.data.photo,400000)
-        && request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')
-        && request.resource.data.created == request.time;
-      allow delete: if admin() || mine(resource.data.seller);
-    }
-    match /saved/{uid}/items/{id} {
-      allow read,delete: if mine(uid);
-      allow create: if mine(uid) && request.resource.data.keys().hasOnly(['created'])
-        && request.resource.data.created == request.time
-        && exists(/databases/$(database)/documents/listings/$(id));
-    }
-    match /enquiries/{id} {
-      allow read: if admin() || mine(resource.data.seller) || mine(resource.data.buyer);
-      allow create: if mine(request.resource.data.buyer)
-        && request.resource.data.keys().hasOnly(['buyer','seller','listing','message','created'])
-        && request.resource.data.seller != request.auth.uid
-        && valid(request.resource.data.message,1000)
-        && request.resource.data.created == request.time
-        && get(/databases/$(database)/documents/listings/$(request.resource.data.listing)).data.seller == request.resource.data.seller;
-      allow delete: if admin() || mine(resource.data.buyer);
-    }
+ match /databases/{database}/documents {
+  function admin() {
+    return request.auth!=null && request.auth.uid=='OWNER_UID'
+      && request.auth.token.email_verified && request.auth.token.firebase.sign_in_provider=='google.com';
   }
+  function active() {
+    return request.auth!=null && !exists(/databases/$(database)/documents/blocked/$(request.auth.uid));
+  }
+  function mine(uid) { return request.auth!=null && request.auth.uid==uid; }
+  function text(s,n) { return s is string && s.size()>0 && s.size()<=n; }
+  function fresh(fields) {
+    return request.resource.data.keys().hasOnly(fields) && request.resource.data.created==request.time;
+  }
+  function profile() { return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data; }
+  function item(id) { return get(/databases/$(database)/documents/products/$(id)).data; }
+  match /blocked/{uid} {
+    allow read: if mine(uid) || admin();
+    allow write: if admin() && !mine(uid);
+  }
+  match /profiles/{uid} {
+    allow read: if (mine(uid) && active()) || admin();
+    allow create: if mine(uid) && active() && fresh(['name','email','city','referralCode','created'])
+      && request.resource.data.email==request.auth.token.email
+      && text(request.resource.data.name,80) && text(request.resource.data.city,80)
+      && request.resource.data.referralCode.matches('[A-Z0-9]{12}')
+      && getAfter(/databases/$(database)/documents/codes/$(request.resource.data.referralCode)).data.uid==uid;
+    allow delete: if mine(uid) || admin();
+  }
+  match /codes/{code} {
+    allow get: if active();
+    allow create: if active() && mine(request.resource.data.uid) && request.resource.data.keys().hasOnly(['uid'])
+      && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.referralCode==code;
+    allow delete: if mine(resource.data.uid) || admin();
+  }
+  match /invites/{uid} {
+    allow read: if admin() || mine(uid) || mine(resource.data.inviter);
+    allow create: if active() && mine(uid) && fresh(['name','inviter','created'])
+      && !mine(request.resource.data.inviter) && text(request.resource.data.inviter,128)
+      && request.resource.data.name==profile().name;
+    allow delete: if mine(uid) || admin();
+  }
+  match /products/{id} {
+    allow read: if true;
+    allow create: if active() && mine(request.resource.data.seller) &&
+      fresh(['seller','sellerName','title','price','category','condition','location','shipping','description','specs','image','created'])
+      && request.resource.data.sellerName==profile().name && validProduct(request.resource.data)
+      && getAfter(/databases/$(database)/documents/contacts/$(id)).data.email==request.auth.token.email;
+    function validProduct(d) {
+      return text(d.title,140) && d.price is int && d.price>0 && d.price<=1000000000
+        && d.category in ['Microcontrollers','Single-Board','Sensors','3D Printing','Robotics','Bench Tools']
+        && d.condition in ['New','Open Box','Tested Used','For Parts']
+        && d.shipping in ['Pickup or Ship','Local Pickup','Ships Pan-India']
+        && text(d.description,5000) && text(d.location,160) && d.specs is string && d.specs.size()<=1200
+        && text(d.image,400000) && d.image.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+    }
+    allow delete: if admin() || mine(resource.data.seller);
+  }
+  match /contacts/{id} {
+    allow get: if active() && exists(/databases/$(database)/documents/products/$(id));
+    allow create: if active() && request.resource.data.keys().hasOnly(['email'])
+      && request.resource.data.email==request.auth.token.email
+      && mine(getAfter(/databases/$(database)/documents/products/$(id)).data.seller);
+    allow delete: if admin() || mine(item(id).seller);
+  }
+  match /favorites/{key} {
+    allow read: if admin() || mine(resource.data.uid);
+    allow create: if active() && mine(request.resource.data.uid) && fresh(['uid','product','created'])
+      && key==request.auth.uid+'_'+request.resource.data.product
+      && exists(/databases/$(database)/documents/products/$(request.resource.data.product));
+    allow delete: if admin() || mine(resource.data.uid);
+  }
+  match /messages/{id} {
+    allow read: if admin() || mine(resource.data.seller) || mine(resource.data.buyer);
+    allow create: if active() && mine(request.resource.data.buyer) && !mine(request.resource.data.seller)
+      && fresh(['seller','buyer','listingId','listingTitle','senderName','senderEmail','message','created'])
+      && text(request.resource.data.message,3000) && request.resource.data.senderEmail==request.auth.token.email
+      && request.resource.data.senderName==profile().name
+      && item(request.resource.data.listingId).seller==request.resource.data.seller
+      && item(request.resource.data.listingId).title==request.resource.data.listingTitle;
+    allow delete: if admin() || mine(resource.data.buyer);
+  }
+ }
 }

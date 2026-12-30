@@ -1,3 +1,17 @@
+let boardAuth
+async function boardToken(){
+ try{
+  if(!boardAuth){
+    const [{initializeApp},{getAuth},config]=await Promise.all([
+      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
+      fetch('/api/owner?config').then(r=>r.json())])
+    boardAuth=getAuth(initializeApp(config))
+    await boardAuth.authStateReady()
+  }
+  return await boardAuth.currentUser?.getIdToken()||''
+ }catch{return ''}
+}
 const $=s=>document.querySelector(s), board=document.body.dataset.board
 const events=board==='events', jobs=board==='jobs', talk=board==='discussions'
 const cats=events?['Workshop','Meetup','Hackathon','Buildathon','Faculty development','Student development','Other']:jobs?['Full-time','Part-time','Internship','Contract','Freelance','Other']:['Hardware','Software','Physical AI','Design','Manufacturing','Careers','Looking for teammates','General']
@@ -16,6 +30,7 @@ $('.close').onclick=()=>dialog.close()
 dialog.oncancel=e=>{if(busy)e.preventDefault()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('nav').classList.remove('show');$('.menu').setAttribute('aria-expanded','false')}})
 async function api(data){
+ if(data)token=await boardToken()
  const headers={}
  if(token)headers.Authorization='Bearer '+token
  if(data)headers['Content-Type']='application/json'
@@ -27,7 +42,7 @@ async function api(data){
 async function load(){
  loading=true
  try{
-  token=localStorage.getItem('buildmates_craft_token')||''
+  token=await boardToken()
   const data=await api()
   posts=data.posts;member=data.member
   account.href=member?'/craft/login':login
@@ -153,6 +168,6 @@ function compose(action,p,r){
 $('#create').onclick=()=>compose('create')
 for(const s of ['#query','#category','#view'])$(s).oninput=render
 window.addEventListener('pageshow',e=>{if(e.persisted)load()})
-window.addEventListener('storage',e=>{if(e.key==='buildmates_craft_token')load()})
+window.addEventListener('storage',e=>{if(e.key?.startsWith('firebase:authUser:'))load()})
 load().then(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView())
 

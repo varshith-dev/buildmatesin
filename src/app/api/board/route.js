@@ -1,3 +1,5 @@
+import {createRemoteJWKSet,jwtVerify} from "jose"
+const keys=createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"))
 import { database } from '../community-db'
 import { randomUUID } from 'node:crypto'
 
@@ -7,12 +9,17 @@ const fail=(message,status=400)=>json({error:message},status)
 async function member(req){
   const authorization=req.headers.get('authorization')
   if(!authorization?.startsWith('Bearer '))return null
-  const origin=process.env.CRAFT_BACKEND_URL || 'https://api.buildmates.in'
-  const r=await fetch(origin.replace(/\/$/,'')+'/api/auth/me',{headers:{authorization},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})
-  if(r.status===401||r.status===403)return null
+  const project='buildmates-hyderabad'
+  let uid
+  try{
+    const {payload}=await jwtVerify(authorization.slice(7),keys,{issuer:'https://securetoken.google.com/'+project,audience:project,algorithms:['RS256'],requiredClaims:['exp','sub','iat']})
+    uid=payload.sub
+  }catch{return null}
+  const r=await fetch('https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents/profiles/'+encodeURIComponent(uid),{headers:{authorization},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})
+  if([401,403,404].includes(r.status))return null
   if(!r.ok)throw Error('account unavailable')
-  const {user}=await r.json()
-  return user?.id ? {id:user.id,name:String(user.name||'Member').slice(0,80)}:null
+  const profile=await r.json()
+  return {id:uid,name:profile.fields.name.stringValue}
 }
 function validURL(value){
   try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}

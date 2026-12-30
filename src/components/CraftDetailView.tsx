@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useMemo, useState } from "react";
 import { formatInr, getCategoryPalette } from "@/lib/craftData";
-import { useCraftStore } from "@/lib/useCraftStore";
+import { contactEmail,useCraftStore } from "@/lib/useCraftStore";
 import Grainient from "./Grainient";
 import { ArrowRightIcon, CheckIcon } from "./Icons";
 
@@ -15,7 +15,7 @@ interface CraftDetailViewProps {
 
 export function CraftDetailView({ id }: CraftDetailViewProps) {
   const router = useRouter();
-  const { user, listings, savedIds, toggleSaved, removeListing, sendInquiry } =
+  const { loading,user, listings, savedIds, toggleSaved, removeListing, sendInquiry } =
     useCraftStore();
 
   const listing = useMemo(
@@ -35,6 +35,14 @@ export function CraftDetailView({ id }: CraftDetailViewProps) {
   const [sent, setSent] = useState(false);
   const [contactError, setContactError] = useState("");
 
+  const [email,setEmail]=useState("")
+  React.useEffect(()=>{
+    let current=true
+    setEmail("")
+    if(user && showContact)void contactEmail(id).then(value=>{if(current)setEmail(value)}).catch(()=>{})
+    return ()=>{current=false}
+  },[user?.id,showContact,id])
+  if(loading)return <p className="p-12 text-center">Loading listing…</p>
   if (!listing) {
     return (
       <section className="mx-auto max-w-4xl px-5 py-16 text-center sm:px-8">
@@ -217,16 +225,17 @@ export function CraftDetailView({ id }: CraftDetailViewProps) {
                     Message sent to {listing.sellerName}
                   </div>
                   <p className="text-sm text-[#455A4F]">
-                    Replies will go to {user.email}. You can also email{" "}
+                    Replies will go to {user.email}. {email && <>You can also email{" "}
                     <a
-                      href={`mailto:${listing.sellerEmail}?subject=${encodeURIComponent(
+                      hidden={!email}
+                      href={`mailto:${email}?subject=${encodeURIComponent(
                         `[Craft] Inquiry: ${listing.title}`
                       )}`}
                       className="font-medium text-[#102018] underline underline-offset-4"
                     >
-                      {listing.sellerEmail}
+                      {email}
                     </a>{" "}
-                    directly.
+                    directly.</>}
                   </p>
                 </div>
               ) : (
@@ -259,7 +268,8 @@ export function CraftDetailView({ id }: CraftDetailViewProps) {
                       Send message
                     </button>
                     <a
-                      href={`mailto:${listing.sellerEmail}?subject=${encodeURIComponent(
+                      hidden={!email}
+                      href={`mailto:${email}?subject=${encodeURIComponent(
                         `[Craft] Inquiry: ${listing.title}`
                       )}`}
                       className="text-xs font-medium text-[#455A4F] underline underline-offset-4"

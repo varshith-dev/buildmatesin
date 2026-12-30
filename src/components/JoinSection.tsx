@@ -82,7 +82,7 @@ function PlatformLogo({ platform }: { platform: SocialPlatform }) {
 
 export function JoinSection() {
   const searchParams = useSearchParams();
-  const { user, getGoogleAuthUrl, fetchReferrals } = useCraftStore();
+  const { user, login, fetchReferrals } = useCraftStore();
   const [copied, setCopied] = useState(false);
   const [needsSignInHint, setNeedsSignInHint] = useState(false);
   const [referralSummary, setReferralSummary] = useState<ReferralSummary | null>(
@@ -284,10 +284,8 @@ export function JoinSection() {
                 <button
                   type="button"
                   onClick={() => {
-                    window.location.href = getGoogleAuthUrl(
-                      "/join",
-                      activePendingRef
-                    );
+                    if(activePendingRef)setPendingReferralCode(activePendingRef)
+                    void login({mode:"google"}).then(result=>{if(!result.ok)window.alert(result.error)})
                   }}
                   className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full border-2 border-[#102018] bg-[#7f00ff] px-6 text-sm font-semibold text-white shadow-[4px_4px_0px_#102018] cursor-pointer"
                 >

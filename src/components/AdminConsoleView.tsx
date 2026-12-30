@@ -6,11 +6,10 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { formatInr } from "@/lib/craftData";
 import { ArrowRightIcon } from "./Icons";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_CRAFT_API_URL?.replace(/\/$/, "") ?? "";
-const API_URL = API_BASE ? `${API_BASE}/api` : "/api/backend";
-const ADMIN_TOKEN_KEY = "buildmates_admin_token";
-const CRAFT_TOKEN_KEY = "buildmates_craft_token";
+import {firebase} from "@/lib/firebase"
+import {account,overview,remove} from "@/lib/market.mjs"
+import {onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signOut} from "firebase/auth"
+import {setDoc,doc,deleteDoc,serverTimestamp} from "firebase/firestore/lite"
 
 interface AdminMetrics {
   totalUsers: number;
@@ -29,6 +28,7 @@ interface AdminCategoryStat {
 }
 
 interface AdminUserRow {
+  blocked:boolean;
   id: string;
   name: string;
   email: string;
@@ -76,18 +76,8 @@ interface AdminOverviewPayload {
 
 type AdminTab = "listings" | "users" | "inquiries";
 
-function readToken(key: string): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return window.localStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
-}
-
 export function AdminConsoleView() {
   const [token, setToken] = useState<string>("");
-  const [passcode, setPasscode] = useState("");
   const [authError, setAuthError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
@@ -101,118 +91,51 @@ export function AdminConsoleView() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
 
-  const requestOverview = useCallback(async (authToken: string) => {
+  const fetchOverview=useCallback(async (uid:string)=>{
+    setLoading(true)
+    setActionError("")
     try {
-      const res = await fetch(`${API_URL}/admin/overview`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.status === 401 || res.status === 403) {
-        return { ok: false as const, unauthorized: true, error: "" };
-      }
-      const payload = (await res.json()) as AdminOverviewPayload & {
-        error?: string;
-      };
-      if (!res.ok || !payload.metrics) {
-        return {
-          ok: false as const,
-          unauthorized: false,
-          error: payload.error || "Could not load admin overview.",
-        };
-      }
-      return { ok: true as const, payload };
+      const {auth,db}=await firebase()
+      if(!auth.currentUser || auth.currentUser.uid!==uid)return
+      const result=await overview(db)
+      if(auth.currentUser?.uid!==uid)return
+      await account(db,auth.currentUser)
+      setData(result as unknown as AdminOverviewPayload)
+      setToken(uid)
+      setAuthError("")
     } catch {
-      return {
-        ok: false as const,
-        unauthorized: false,
-        error: "Could not reach backend server.",
-      };
-    }
-  }, []);
+      setData(null)
+      setAuthError("Sign in with the Buildmates owner Google account.")
+    } finally{setLoading(false);setLoggingIn(false)}
+  },[])
+  useEffect(()=>{
+    let stop:(()=>void)|undefined,active=true
+    void firebase().then(({auth})=>{
+      if(!active)return
+      stop=onAuthStateChanged(auth,user=>{
+        setData(null)
+        setToken("")
+        if(user)void fetchOverview(user.uid)
+      })
+    })
+    return ()=>{active=false;stop?.()}
+  },[fetchOverview])
 
-  const fetchOverview = useCallback(
-    async (authToken: string): Promise<boolean> => {
-      if (!authToken) return false;
-      setLoading(true);
-      setActionError("");
-      const result = await requestOverview(authToken);
-      setLoading(false);
-      if (result.ok) {
-        setData(result.payload);
-        return true;
-      }
-      if (result.unauthorized) {
-        setData(null);
-      } else if (result.error) {
-        setActionError(result.error);
-      }
-      return false;
-    },
-    [requestOverview]
-  );
-
-  useEffect(() => {
-    const savedAdmin = readToken(ADMIN_TOKEN_KEY);
-    const savedCraft = readToken(CRAFT_TOKEN_KEY);
-    const candidate = savedAdmin || savedCraft;
-    if (!candidate) return;
-
-    let active = true;
-    void requestOverview(candidate).then((result) => {
-      if (!active) return;
-      if (result.ok) {
-        setToken(candidate);
-        setData(result.payload);
-      } else {
-        if (result.unauthorized && savedAdmin) {
-          window.localStorage.removeItem(ADMIN_TOKEN_KEY);
-        }
-        if (result.error) {
-          setActionError(result.error);
-        }
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [requestOverview]);
-
-  async function handlePasscodeLogin(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!passcode.trim()) {
-      setAuthError("Enter admin passcode.");
-      return;
-    }
-    setLoggingIn(true);
-    setAuthError("");
-    try {
-      const res = await fetch(`${API_URL}/admin/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passcode: passcode.trim() }),
-      });
-      const payload = (await res.json()) as { token?: string; error?: string };
-      if (!res.ok || !payload.token) {
-        setAuthError(payload.error || "Invalid admin passcode.");
-        return;
-      }
-      window.localStorage.setItem(ADMIN_TOKEN_KEY, payload.token);
-      setToken(payload.token);
-      setPasscode("");
-      await fetchOverview(payload.token);
-    } catch {
-      setAuthError("Could not reach backend server.");
-    } finally {
-      setLoggingIn(false);
-    }
+  async function googleSignIn(e:React.FormEvent<HTMLFormElement>){
+    e.preventDefault()
+    setLoggingIn(true)
+    try{
+      const {auth}=await firebase()
+      const result=await signInWithPopup(auth,new GoogleAuthProvider())
+      await fetchOverview(result.user.uid)
+    }catch{setAuthError("Allow the Google sign-in window and retry.")}
+    finally{setLoggingIn(false)}
   }
-
-  function handleSignOut() {
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem(ADMIN_TOKEN_KEY);
-    }
-    setToken("");
-    setData(null);
-    setConfirmKey(null);
+  async function handleSignOut(){
+    await signOut((await firebase()).auth)
+    setData(null)
+    setToken("")
+    setConfirmKey(null)
   }
 
   async function handleDeleteListing(id: string) {
@@ -220,18 +143,7 @@ export function AdminConsoleView() {
     setBusyKey(`listing:${id}`);
     setActionError("");
     try {
-      const res = await fetch(
-        `${API_URL}/admin/listings/${encodeURIComponent(id)}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      if (!res.ok) {
-        const errData = (await res.json()) as { error?: string };
-        setActionError(errData.error || "Failed to delete listing.");
-        return;
-      }
+      await remove((await firebase()).db,id)
       setConfirmKey(null);
       await fetchOverview(token);
     } catch {
@@ -246,22 +158,15 @@ export function AdminConsoleView() {
     setBusyKey(`user:${id}`);
     setActionError("");
     try {
-      const res = await fetch(
-        `${API_URL}/admin/users/${encodeURIComponent(id)}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      if (!res.ok) {
-        const errData = (await res.json()) as { error?: string };
-        setActionError(errData.error || "Failed to delete user.");
-        return;
-      }
+      const {auth,db}=await firebase()
+      if(id===auth.currentUser?.uid){setActionError("The owner cannot block their own account.");return}
+      const ref=doc(db,'blocked',id)
+      if(data?.users.find(u=>u.id===id)?.blocked)await deleteDoc(ref)
+      else await setDoc(ref,{created:serverTimestamp()})
       setConfirmKey(null);
       await fetchOverview(token);
     } catch {
-      setActionError("Failed to reach backend while deleting user.");
+      setActionError("Failed to reach backend while updating user.");
     } finally {
       setBusyKey(null);
     }
@@ -276,20 +181,16 @@ export function AdminConsoleView() {
     setExporting(key);
     setActionError("");
     try {
-      const res = await fetch(
-        `${API_URL}/admin/export?type=${type}&format=${format}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (!res.ok) {
-        setActionError("Failed to export data.");
-        return;
+      if(!data)return
+      const records=data[type].map(entry=>Object.fromEntries(Object.entries(entry).filter(([k])=>k!=="image" && k!=="created")))
+      const columns=Object.keys(records[0]||{})
+      const quote=(x:unknown)=>{
+        const text=String(x??"")
+        return '"'+(/^[=+@\-\t\r]/.test(text)?"'":"")+text.replaceAll('"','""')+'"'
       }
-      const blob = await res.blob();
-      const disp = res.headers.get("Content-Disposition") ?? "";
-      const match = /filename="([^"]+)"/.exec(disp);
-      const filename =
-        match?.[1] ||
-        `buildmates-${type}-${new Date().toISOString().slice(0, 10)}.${format}`;
+      const csv=[columns.join(','),...records.map(r=>columns.map(k=>quote(r[k])).join(','))].join('\r\n')
+      const blob=new Blob([format==='csv'?csv:JSON.stringify(records,null,2)],{type:format==='csv'?'text/csv':'application/json'})
+      const filename='buildmates-'+type+'-'+new Date().toISOString().slice(0,10)+'.'+format
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -359,24 +260,7 @@ export function AdminConsoleView() {
             export records.
           </p>
 
-          <form onSubmit={handlePasscodeLogin} className="mt-6 space-y-4">
-            <div>
-              <label
-                htmlFor="admin-passcode"
-                className="block text-xs font-semibold text-[#102018]"
-              >
-                Admin passcode
-              </label>
-              <input
-                id="admin-passcode"
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter admin passcode"
-                className="mt-1.5 h-11 w-full border border-[#DDE6E0] bg-[#F7FAF8] px-3.5 text-sm text-[#102018] outline-none focus:border-[#102018] focus:bg-white"
-              />
-            </div>
-
+          <form onSubmit={googleSignIn} className="mt-6 space-y-4">
             {authError && (
               <p className="text-xs font-medium text-[#B42318]">{authError}</p>
             )}
@@ -386,7 +270,7 @@ export function AdminConsoleView() {
               disabled={loggingIn}
               className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#102018] px-5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
             >
-              {loggingIn ? "Verifying..." : "Open Admin Console"}
+              {loggingIn ? "Verifying..." : "Sign in with Google"}
             </button>
           </form>
         </div>
@@ -734,7 +618,7 @@ export function AdminConsoleView() {
                             onClick={() => void handleDeleteUser(u.id)}
                             className="border border-[#B42318] bg-[#B42318] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                           >
-                            {busyKey === cKey ? "Deleting..." : "Confirm"}
+                            {busyKey === cKey ? "Updating..." : "Confirm"}
                           </button>
                           <button
                             type="button"
@@ -750,7 +634,7 @@ export function AdminConsoleView() {
                           onClick={() => setConfirmKey(cKey)}
                           className="border border-[#DDE6E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#B42318] cursor-pointer hover:border-[#B42318]"
                         >
-                          Delete user
+                          {u.blocked?"Unblock user":"Block user"}
                         </button>
                       )}
                     </div>

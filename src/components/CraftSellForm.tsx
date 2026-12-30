@@ -19,7 +19,7 @@ const SELL_CATEGORIES = CRAFT_CATEGORIES.filter(
 
 export function CraftSellForm() {
   const router = useRouter();
-  const { user, addListing, uploadPhoto } = useCraftStore();
+  const { loading,user, addListing, uploadPhoto } = useCraftStore();
 
   const [title, setTitle] = useState("");
   const [category, setCategory] =
@@ -37,10 +37,10 @@ export function CraftSellForm() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!user) {
+    if (!user && !loading) {
       router.replace("/craft/login?next=/craft/sell");
     }
-  }, [user, router]);
+  }, [user, router, loading]);
 
   if (!user) {
     return (

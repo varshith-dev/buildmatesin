@@ -1,4 +1,4 @@
-import fs from 'node:fs';
-const email = process.env.CRAFT_OWNER;
-if (!/^[a-z0-9._+-]+@gmail\.com$/.test(email || '')) throw Error('Set CRAFT_OWNER to the verified owner Gmail address');
-fs.writeFileSync('active.rules', fs.readFileSync('craft.rules','utf8').replace('OWNER_EMAIL', email));
+import fs from 'node:fs'
+const uid = process.env.CRAFT_OWNER_UID
+if (!/^[a-zA-Z0-9_-]{20,128}$/.test(uid || '')) throw Error('Set CRAFT_OWNER_UID to the verified Firebase Google user ID')
+fs.writeFileSync('active.rules', fs.readFileSync('craft.rules','utf8').replace('OWNER_UID', uid))

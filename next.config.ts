@@ -12,17 +12,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  async rewrites() {
-    const backendUrl =
-      process.env.CRAFT_BACKEND_URL?.replace(/\/$/, "") ||
-      "https://api.buildmates.in";
-    return [
-      {
-        source: "/api/backend/:path*",
-        destination: `${backendUrl}/api/:path*`,
-      },
-    ];
-  },
   turbopack: {
     rules: {
       "*.css": {
