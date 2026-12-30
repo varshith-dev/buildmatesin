@@ -1,4 +1,7 @@
 {
-  "firestore":{"rules":"active.rules"},
-  "hosting":{"public":"public","headers":[{"source":"**","headers":[{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Cache-Control","value":"no-store"}]}]}
+ "firestore":{"rules":"active.rules"},
+ "hosting":{"public":"site","cleanUrls":true,"trailingSlash":false,
+ "redirects":[{"source":"/invite","destination":"/join","type":302},{"source":"/2027/admin","destination":"/admin","type":302},{"source":"/community/admin{,.html}","destination":"/admin","type":302}],
+ "rewrites":[{"source":"/craft/:id","destination":"/craft/item.html"}],
+ "headers":[{"source":"**","headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"}]}]}
 }

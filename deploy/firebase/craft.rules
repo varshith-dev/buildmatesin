@@ -1,6 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
+  function mailReader() {
+    return request.auth!=null && request.auth.uid=='MAIL_READER_UID';
+  }
   function admin() {
     return request.auth!=null && request.auth.uid=='OWNER_UID'
       && request.auth.token.email_verified && request.auth.token.firebase.sign_in_provider=='google.com';
@@ -38,8 +41,22 @@ service cloud.firestore {
       && ((!exists(path) && existsAfter(path) && d.total==resource.data.total+1)
         || (exists(path) && !existsAfter(path) && d.total==resource.data.total-1));
   }
+  match /eventMail/{key} {
+    allow read: if mailReader();
+    allow create: if active() && validTicket(request.resource.data);
+    function validTicket(d) {
+      return d.keys().hasOnly(['event','owner','email','title','place','start','created'])
+        && d.event.matches('[a-zA-Z0-9_-]{1,180}') && key==d.event+'_'+request.auth.uid
+        && mine(d.owner) && request.auth.token.email_verified==true && d.email==request.auth.token.email
+        && d.created==request.time && post(d.event).board=='events' && post(d.event).start==d.start
+        && post(d.event).title==d.title && post(d.event).place==d.place
+        && getAfter(/databases/$(database)/documents/boardPosts/$(d.event)/responses/$(request.auth.uid)).data.created==request.time;
+    }
+    allow delete: if mailReader() || (active() && resource==null && key.matches('[a-zA-Z0-9_-]+_'+request.auth.uid)) || (mine(resource.data.owner)
+      && !existsAfter(/databases/$(database)/documents/boardPosts/$(resource.data.event)/responses/$(request.auth.uid)));
+  }
   match /boardPosts/{id} {
-    allow read: if resource.data.hidden==false || admin() || mine(resource.data.owner);
+    allow read: if (mailReader() && resource.data.board=='events') || resource.data.hidden==false || admin() || mine(resource.data.owner);
     allow create: if active() && isPost(request.resource.data,id);
     allow update: if (admin() && request.resource.data.hidden is bool &&
       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']) ||
@@ -60,7 +77,9 @@ service cloud.firestore {
     match /responses/{rid} {
       function publicReply() { return post(id).board=='discussions' && post(id).hidden==false; }
       function response(d) {
-        return d.keys().hasOnly(['owner','name','body','created']) && mine(d.owner)
+        return d.keys().hasOnly(['owner','name','body','created','verified']) && mine(d.owner)
+          && (!('verified' in d) || (d.verified==true && post(id).board=='events' && request.auth.token.email_verified==true && profile().email==request.auth.token.email
+          && getAfter(/databases/$(database)/documents/eventMail/$(id+'_'+request.auth.uid)).data.created==request.time))
           && d.name==profile().name && d.created==request.time && !post(id).hidden
           && (post(id).board!='jobs'||!mine(post(id).owner))
           && (post(id).board=='events'
@@ -68,7 +87,7 @@ service cloud.firestore {
               && afterPost(id).total==post(id).total+1)
             : text(d.body,2400));
       }
-      allow read: if (admin() && post(id).board!='jobs') || publicReply() || (active() && (mine(post(id).owner)||mine(resource.data.owner)));
+      allow read: if (mailReader() && post(id).board=='events') || (admin() && post(id).board!='jobs') || publicReply() || (active() && (mine(post(id).owner)||mine(resource.data.owner)));
       allow create: if active() && response(request.resource.data)
         && (post(id).board!='jobs'||existsAfter(/databases/$(database)/documents/boardPosts/$(id)/noteIds/$(rid)));
       allow update: if admin() && post(id).board=='events'

@@ -1,3 +1,6 @@
 active.rules
 firebase-debug*
 .firebase/
+
+.build/
+site/
