@@ -62,7 +62,7 @@ export function setPendingReferralCode(code: string | null | undefined): void {
 }
 
 type Product=CraftListing & {seller:string}
-type State={user:CraftUser|null,listings:Product[],savedIds:string[],inquiries:SellerInquiry[],loading:boolean}
+type State={loadError?:boolean,user:CraftUser|null,listings:Product[],savedIds:string[],inquiries:SellerInquiry[],loading:boolean}
 const empty:State={user:null,listings:[],savedIds:[],inquiries:[],loading:true}
 let state=empty,started=false,signing=false,version=0
 const listeners=new Set<()=>void>()
@@ -85,7 +85,7 @@ async function sync(options:Options={}){
  const listings=items.map(p=>market.listing(p,user?.id)) as unknown as Product[]
  emit({user,listings,savedIds:favorites.map(f=>f.product).filter(id=>listings.some(p=>p.id===id)),inquiries:mail as unknown as SellerInquiry[],loading:false})
 }
-function failed(){emit({...empty,loading:false})}
+function failed(){emit({...empty,loading:false,loadError:true})}
 async function watch(){
  const {auth}=await firebase()
  onAuthStateChanged(auth,()=>{if(!signing)void sync().catch(failed)})

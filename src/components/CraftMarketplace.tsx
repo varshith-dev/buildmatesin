@@ -14,7 +14,7 @@ import Grainient from "./Grainient";
 import { ArrowRightIcon } from "./Icons";
 
 export function CraftMarketplace() {
-  const { user, listings, savedIds, toggleSaved } = useCraftStore();
+  const { loading,loadError,user, listings, savedIds, toggleSaved } = useCraftStore();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<CraftCategory>("All");
   const [savedOnly, setSavedOnly] = useState(false);
@@ -121,7 +121,9 @@ export function CraftMarketplace() {
       </div>
 
       {/* Empty State or Listings */}
-      {filtered.length === 0 ? (
+      {loading || loadError ? (
+        <p className="py-12 text-center" role="status">{loading ? "Loading components…" : "Could not load Craft. Please refresh and try again."}</p>
+      ) : filtered.length === 0 ? (
         <div className="mt-8 border border-[#DDE6E0] bg-[#F7FAF8] p-10 text-center">
           <p className="text-base font-semibold text-[#102018]">
             {listings.length === 0

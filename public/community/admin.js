@@ -1,5 +1,5 @@
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'
-import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, inMemoryPersistence, setPersistence} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'
+import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, inMemoryPersistence, setPersistence} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
 const element = id => document.getElementById(id)
 const status = element('status')
 const main = document.querySelector('main')
