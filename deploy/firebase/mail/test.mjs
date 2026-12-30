@@ -9,7 +9,7 @@ const event={id:'event',start:ticket.start,title:'Workshop',place:'Hyderabad'}
 const reply={id:'member',verified:true,created:'stamp'}
 const rows={boardPosts:[event],responses:[reply],eventMail:[ticket]}
 const scope={
- PropertiesService:{getScriptProperties:()=>({getProperties:()=>({...state}),deleteProperty:k=>delete state[k],setProperty:(k,v)=>state[k]=v})},
+ PropertiesService:{getScriptProperties:()=>({getProperty:k=>state[k],getProperties:()=>({...state}),deleteProperty:k=>delete state[k],setProperty:(k,v)=>state[k]=v})},
  MailApp:{getRemainingDailyQuota:()=>quota,sendEmail:({to,subject})=>{assert.equal(to,ticket.email);sent.push(subject.split(' • ')[1].split(' — ')[0])}},
  Utilities:{formatDate:()=>'',base64EncodeWebSafe:x=>x,computeDigest:(_,x)=>x,DigestAlgorithm:{}},
  console:{log(){}}
@@ -23,6 +23,12 @@ scope.request_=(_,body)=>{
  return data.length?data.map(document=>({document})):[{readTime:'now'}]
 }
 scope.unpack_=x=>x
+scope.Session={getEffectiveUser:()=>({getEmail:()=> 'private@example.invalid'})}
+assert.throws(()=>scope.install(),/designated/)
+state.sender='events@buildmates.in'
+assert.throws(()=>scope.deliver(),/designated/)
+scope.Session={getEffectiveUser:()=>({getEmail:()=>state.sender})}
+scope.requireSender_()
 const tick=scope.process_
 tick();tick()
 event.place='Online';tick();tick()

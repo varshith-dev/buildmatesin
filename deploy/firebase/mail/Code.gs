@@ -1,4 +1,5 @@
 function install(){
+  requireSender_()
   const p=PropertiesService.getScriptProperties()
   const config=JSON.parse(UrlFetchApp.fetch('https://buildmates-hyderabad.web.app/__/firebase/init.json').getContentText())
   if(config.projectId!=='buildmates-hyderabad')throw Error('Check project')
@@ -29,7 +30,14 @@ function unpack_(doc){
   row.revision=doc.updateTime
   return row
 }
+function requireSender_(){
+  const expected=PropertiesService.getScriptProperties().getProperty('sender')
+  if(!/^[a-z0-9._+-]+@buildmates[.]in$/i.test(expected||'')||
+     Session.getEffectiveUser().getEmail().toLowerCase()!==expected.toLowerCase())
+    throw Error('Install from the designated Buildmates Workspace mailbox and set sender in Script Properties.')
+}
 function deliver(){
+  requireSender_()
   const lock=LockService.getScriptLock()
   if(!lock.tryLock(1000))return
   try{process_()}finally{lock.releaseLock()}
