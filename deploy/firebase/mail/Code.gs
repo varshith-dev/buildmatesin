@@ -9,7 +9,7 @@ function install(){
     {email:p.getProperty('email'),password:p.getProperty('password'),returnSecureToken:true})
   p.setProperties({uid:account.localId,key:config.apiKey})
   console.log('Mail reader UID '+account.localId)
-  console.log('Remaining recipients '+MailApp.getRemainingDailyQuota())
+  console.log('Verified event sender')
   if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='deliver'))
     ScriptApp.newTrigger('deliver').timeBased().everyMinutes(10).create()
 }
@@ -30,11 +30,21 @@ function unpack_(doc){
   row.revision=doc.updateTime
   return row
 }
+const sender='rsvp@buildmates.in'
 function requireSender_(){
-  const expected=PropertiesService.getScriptProperties().getProperty('sender')
-  if(!/^[a-z0-9._+-]+@buildmates[.]in$/i.test(expected||'')||
-     Session.getEffectiveUser().getEmail().toLowerCase()!==expected.toLowerCase())
-    throw Error('Install from the designated Buildmates Workspace mailbox and set sender in Script Properties.')
+  const account=PropertiesService.getScriptProperties().getProperty('account')
+  if(!account||Session.getEffectiveUser().getEmail().toLowerCase()!==account.toLowerCase())
+    throw Error('Use the designated community Gmail account and set account in Script Properties.')
+  const alias=Gmail.Users.Settings.SendAs.get('me',sender)
+  if(alias.sendAsEmail!==sender||alias.verificationStatus!=='accepted')throw Error('Verify the RSVP sender in Gmail first.')
+}
+function sendMail_(to,subject,body){
+  const base64=text=>Utilities.base64Encode(text,Utilities.Charset.UTF_8)
+  const mime=['From: Buildmates Hyderabad <'+sender+'>','To: '+to,
+    'Subject: =?UTF-8?B?'+base64(subject)+'?=','MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',
+    base64(body).match(/.{1,76}/g).join('\r\n')].join('\r\n')
+  Gmail.Users.Messages.send({raw:Utilities.base64EncodeWebSafe(mime,Utilities.Charset.UTF_8)},'me')
 }
 function deliver(){
   requireSender_()
@@ -55,14 +65,17 @@ function process_(){
   }
   const events=query('','boardPosts',{fieldFilter:{field:{fieldPath:'board'},op:'EQUAL',value:{stringValue:'events'}}})
   const now=Date.now(),day=86400000
-  let quota=MailApp.getRemainingDailyQuota(),count=0
+  const deliveries=JSON.parse(state.deliveries||'[]').filter(t=>t>now-day)
+  let quota=100-deliveries.length,count=0
   const send=(to,kind,event,note)=>{
     if(quota<=0||Date.now()-now>230000)return false
     if(!/^[^@,;<>\s]+@[^@,;<>\s]+$/.test(to))return true
     const when=Utilities.formatDate(new Date(event.start),'Asia/Kolkata','EEE, d MMM yyyy, h:mm a')+' IST'
     const title=event.title.replace(/[\r\n]/g,' ')
     const body=[kind,title,when,event.place,note,'','Manage your RSVPs at https://buildmates.in/events','Buildmates Hyderabad'].filter(x=>x!==undefined).join('\n')
-    MailApp.sendEmail({to,subject:'Buildmates • '+kind+' — '+title,body,name:'Buildmates Hyderabad'})
+    sendMail_(to,'Buildmates • '+kind+' — '+title,body)
+    deliveries.push(Date.now())
+    store.setProperty('deliveries',JSON.stringify(deliveries))
     quota--
     count++
     return true
